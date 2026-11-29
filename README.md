@@ -144,9 +144,9 @@ dasha notepad
 ## Writing an application
 
 > [!CAUTION]
-> Do not develop an application using the `master` branch of the dasha-framework respository as it contains code not yet released and will likely change. (Consider it a development branch).
+> Do not develop an application using the `master` branch of the dasha-framework repository as it contains code not yet released and will likely change. (Consider it a development branch).
 >
-> Either use a [Release](https://github.com/dashasierra/dasha-framework/releases) or [Tag](https://github.com/dashasierra/dasha-framework/tags), or use the latest [dasha-framework PyPi release](https://pypi.org/project/dasha-framework/).
+> Either use a [Release](https://github.com/dashasierra/dasha-framework/releases) or [Tag](https://github.com/dashasierra/dasha-framework/tags), or use the latest [dasha-framework PyPI release](https://pypi.org/project/dasha-framework/).
 
 An application is a class with a `start` method, which sets up its menus
 and opens its windows. It keeps running until it exits (File > Exit, here),
@@ -195,9 +195,9 @@ dasha install-app hello.py --create-venv --pip "nltk==3.8.1"
 
 `dasha list-apps` lists the installed applications, and `dasha
 hello` runs this one on its own, just as `python hello.py` does. For more,
-see [Applications](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/architecture.md#applications-dashaapplication)
-and [Installing applications](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/architecture.md#installing-applications-dasharegistry-dashainstall)
-in the architecture guide, and the example applications in `apps/`.
+see [Applications](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/guide.md#applications-dashaapplication)
+and [Installing applications](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/guide.md#installing-applications-dasharegistry-dashainstall)
+in the developer guide, and the example applications in `apps/`.
 
 ### Command-line options
 

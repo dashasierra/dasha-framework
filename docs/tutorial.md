@@ -1,7 +1,9 @@
 # Tutorial: building Notepad
 
-In this tutorial you build Notepad, the text editor in the repository's
-`apps/` folder, one step at a time. Each step adds one feature and leaves
+In this tutorial you build Notepad, a text editor, one step at a time. (The
+finished program is one of Dasha Framework's example applications,
+[`apps/notepad.py`](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/notepad.py)
+on GitHub.) Each step adds one feature and leaves
 you with a working program, so you can see what each piece of code does
 before you move on. Each step has a page of its own, and the links at the
 foot of each page lead on to the next. By the end, you will have the
@@ -17,17 +19,16 @@ complete application:
   cursor position shown at the foot of each window.
 
 The tutorial explains each part of Dasha Framework as it uses it. The
-[architecture guide](architecture.md) goes into more detail, and the
+[developer guide](guide.md) goes into more detail, and the
 [API reference](api.rst) lists every class and function, with a short
 description of each and of its arguments.
 
 ## Before you start
 
-You need Python 3.12 or newer, with Dasha Framework installed. From a copy of the
-repository, run:
+You need Python 3.12 or newer, with Dasha Framework installed:
 
 ```bash
-python -m pip install -e .
+python -m pip install dasha-framework
 ```
 
 Create a folder to work in, and keep your program in it as `notepad.py`.

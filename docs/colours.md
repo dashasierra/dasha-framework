@@ -4,6 +4,10 @@ Every colour Dasha Framework uses can be changed, even while it is running.
 Dasha Framework can also run without any colours, for terminals that do not
 support colour escape codes.
 
+The users of your application can change all of this themselves, without
+any change to the application. [In your application](#in-your-application)
+says what an application needs to know about colours.
+
 ## Themes
 
 A theme sets the colours of every part of the screen. To choose one, open
@@ -240,7 +244,7 @@ windows to read rather than to fill in. The Dark theme keeps them cyan too.
 ```{colour-roles}
 ```
 
-## For developers
+## In your application
 
 The roles are defined in `dasha.theme`. Each one is a class attribute,
 such as `Window.frame_style`, so the classes themselves still define the

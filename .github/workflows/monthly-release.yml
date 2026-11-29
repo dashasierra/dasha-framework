@@ -26,9 +26,10 @@
 # release.yml then publishes that same version to PyPI.
 #
 # dashabot is a GitHub App whose Client ID is in the secret DASHABOT_CLIENTID
-# and whose private key is in DASHABOT_PK. It needs the Contents and Pull
-# requests permissions (read and write) on this repository, and to be
-# allowed to bypass its rulesets.
+# and whose private key is in DASHABOT_PK. It has the Contents and Pull
+# requests permissions (read and write) on this repository, and may bypass
+# its rulesets. A fork has neither secret, and GitHub leaves scheduled
+# workflows turned off in forks: leave this one off in a fork.
 #
 # The workflow runs every month, even when there is nothing to release:
 # such a run passes, and its summary says why nothing was released. In a

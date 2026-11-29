@@ -7,9 +7,9 @@
 # to the release. Full releases are published by release.yml instead.
 #
 # Uploading uses the repository secret TEST_PYPI_API_TOKEN, an API token
-# from test.pypi.org. The testpypi environment is created by GitHub the
-# first time this runs, and can be given protection rules in the
-# repository's settings.
+# from test.pypi.org, in the testpypi environment. A fork has no such
+# secret, so this only works in dashasierra/dasha-framework: don't publish
+# releases in a fork.
 name: Pre-release
 
 on:
