@@ -48,9 +48,10 @@ name: Monthly release
 
 on:
   schedule:
-    # 18:17 UTC on the 1st. Not on the hour, when GitHub's scheduled runs are
-    # busiest and most often late.
-    - cron: "17 18 1 * *"
+    # 08:17 UTC on the 1st. Not on the hour, when GitHub's scheduled runs are
+    # busiest and most often late. Ensures the majority receive the update on
+    # the first of the month.
+    - cron: "17 08 1 * *"
   workflow_dispatch:
     inputs:
       dry-run:
