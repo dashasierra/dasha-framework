@@ -4,11 +4,11 @@
 # files are checked, installed and run. Nothing goes to TestPyPI, PyPI or a
 # GitHub release.
 #
-# Runs on a pull request that changes the workflows (Dependabot's updates to
-# the actions among them), because no other check runs a release's build or
-# its artifacts; and by hand, on any branch (Actions > Dry run > Run
-# workflow). The tag it builds for is v followed by dasha.__version__, as a
-# release's must be.
+# Runs on a pull request that changes the workflows (an update to one of the
+# actions they use, for example), because no other check runs a release's
+# build or its artifacts; and by hand, on any branch (Actions > Dry run >
+# Run workflow). The tag it builds for is v followed by dasha.__version__, as
+# a release's must be. It needs no secrets, so it works in a fork too.
 name: Dry run
 
 on:

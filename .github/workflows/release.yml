@@ -8,8 +8,9 @@
 # to PyPI and attached to the release.
 #
 # Uploading uses the repository secret PYPI_API_TOKEN, an API token from
-# pypi.org. The pypi environment is created by GitHub the first time this
-# runs, and can be given protection rules in the repository's settings.
+# pypi.org, in the pypi environment. A fork has no such secret, so this
+# only works in dashasierra/dasha-framework: don't publish releases in a
+# fork.
 name: Release
 
 on:

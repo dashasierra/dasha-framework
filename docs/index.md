@@ -10,18 +10,18 @@ Windows) to talk to the terminal directly.
 Applications can run on the Dasha Desktop, each in its own process, or
 on their own in a terminal.
 
+This documentation is for developers building applications with Dasha
+Framework. Start with the [tutorial](tutorial.md), which builds a text
+editor step by step, then turn to the [developer guide](guide.md) and the
+[API reference](api.rst) as you build your own.
+
 ## Installing
 
-Dasha Framework needs Python 3.12 or newer, on Windows, Linux or macOS:
+Dasha Framework needs Python 3.12 or newer, on Windows, Linux or macOS.
+Install it into your project's environment:
 
 ```bash
 python -m pip install dasha-framework
-```
-
-Or, from a copy of the repository:
-
-```bash
-python -m pip install .
 ```
 
 Then start the desktop:
@@ -75,9 +75,11 @@ dasha install-app hello.py
 ```
 
 The [tutorial](tutorial.md) builds a complete application, a text editor,
-step by step. See also [Applications](architecture.md#applications-dashaapplication)
-in the architecture guide, and {py:mod}`dasha.application` and
-{py:mod}`dasha.widgets` in the API reference.
+step by step. The [developer guide](guide.md) then covers each part of an
+application in turn, starting with
+[Applications](guide.md#applications-dashaapplication), and
+{py:mod}`dasha.application` and {py:mod}`dasha.widgets` are the places to
+start in the API reference.
 
 ## Stability
 
@@ -91,11 +93,19 @@ Dasha Framework, and may change in any release.
 
 ```{toctree}
 :maxdepth: 2
+:caption: Using Dasha Framework
 
-architecture
-colours
-development
-shortcuts
 tutorial
+guide
+colours
+shortcuts
 api
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: Contributing
+
+development
+internals
 ```

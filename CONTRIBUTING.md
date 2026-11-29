@@ -14,7 +14,7 @@ instead.
 
 ## Making a change
 
-The [development guide](docs/development.md) explains how to set up a
+The [contributing guide](docs/development.md) explains how to set up a
 development environment, run the tests and checks, and follow the project's
 conventions. In short:
 
@@ -29,9 +29,11 @@ conventions. In short:
   the example applications. Every change should come with tests that would
   have caught the problem it fixes.
 - **Before opening a pull request**, run black, pylint, mypy and the tests
-  (see the development guide). Each pull request runs them all (the lint,
+  (see the contributing guide). Each pull request runs them all (the lint,
   type checks and tests on Linux, Windows and macOS), and builds the
   documentation and the package; it can be merged once they pass.
 
 If users would notice your change, add a line about it to the "Unreleased"
-section of [CHANGELOG.md](CHANGELOG.md).
+section of [CHANGELOG.md](CHANGELOG.md). That section becomes the notes of
+the next release, made at the start of each month, so the line is how
+users hear about your change.

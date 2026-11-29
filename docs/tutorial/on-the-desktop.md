@@ -26,17 +26,22 @@ first, so Notepad still offers to save your work.
 Notepad does. To run Notepad once without installing it, use Run... in the
 system menu: name the script, and the dialog finds its application class,
 and any virtual environment next to it, by itself. See
-[Applications](../architecture.md#applications-dashaapplication) in the
-architecture guide for more.
+[Applications](../guide.md#applications-dashaapplication) in the
+developer guide for more.
 
 ## Where next
 
-- **Testing.** `apps/tests/test_notepad.py` tests Notepad without a
-  terminal: it runs the presentation manager on scripted keys, and checks
-  the windows, the files and the answers to dialogs.
-- **More widgets.** `apps/demo.py` shows the other widgets and dialogs,
-  including buttons, check boxes, lists, tables, trees and tabs. Each one
-  has a page in the [API reference](../api.rst).
+- **Testing.** Notepad's own tests,
+  [`apps/tests/test_notepad.py`](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/tests/test_notepad.py)
+  on GitHub, test it without a terminal: they run the presentation manager
+  on scripted keys, and check the windows, the files and the answers to
+  dialogs. Your own application can be tested in the same way.
+- **More widgets.** The Demo example application,
+  [`apps/demo.py`](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/demo.py),
+  shows the other widgets and dialogs, including buttons, check boxes,
+  lists, tables, trees and tabs. The [developer guide](../guide.md)
+  describes each of them, and each has a page in the
+  [API reference](../api.rst).
 - **Colours and keys.** Users can change both without any change to the
   application; see [Colours](../colours.md) and
   [Keyboard shortcuts](../shortcuts.md).

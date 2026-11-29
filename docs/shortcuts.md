@@ -13,6 +13,10 @@ most common problem, and some function keys are another.
 
 If a shortcut does not work for you, remap it to one that does.
 
+The users of your application can remap any shortcut themselves, without
+any change to the application, as long as it checks keys against the
+shortcuts in effect. [In your application](#in-your-application) says how.
+
 ## Changing shortcuts in Settings...
 
 To change shortcuts without editing a file, open the system menu and choose
@@ -75,8 +79,8 @@ Ctrl+F instead, or `[]` to turn the feature off. Once a menu is open,
 pressing an item's underlined letter on its own always chooses it.
 
 `help` (F1) opens the help of the active application, if it has any, at the
-topic for whatever has the focus (see Help in the
-[architecture](architecture.md)). It is not one of the keys the desktop keeps
+topic for whatever has the focus (see [Help](guide.md#help-dashahelp) in
+the developer guide). It is not one of the keys the desktop keeps
 for itself, so a widget that uses it comes first: F1 reaches the program
 running in a terminal, for example. The other `help_*` actions work inside a
 help window, which also scrolls with the `list_*` keys.
@@ -157,10 +161,17 @@ quits Dasha Framework, whatever the shortcuts are.
 The file can be saved as UTF-8 (with or without a byte order mark) or as
 UTF-16, which is what Windows PowerShell 5.1 writes with `>`.
 
-## For developers
+## In your application
 
 The bindings are held in `dasha.shortcuts.Shortcuts`. To use custom
 bindings, pass a `Shortcuts` to `PresentationManager(shortcuts=...)`. To
-respond to an action, check the key with `shortcuts.matches(action="action", key=key)`
-rather than comparing keys directly, so that the user's remapping keeps
-working.
+respond to an action, check the key with
+`shortcuts.matches(action="action", key=key)` rather than comparing keys
+directly, so that the user's remapping keeps working.
+
+The actions are those listed above, and a shortcuts file can name only
+those. A key your application handles for a purpose of its own, such as a
+menu item's shortcut, is written as a key name (see [Key names](#key-names)).
+To show an action's key in a menu, take it from `shortcuts.hint(action)`,
+and make the menus again in the application's `shortcuts_changed()`, which
+is called when the user changes the shortcuts while it runs.

@@ -2,7 +2,8 @@
 
 This last step finishes Notepad. It adds a Format menu that turns word wrap
 and line numbers on and off, and shows the cursor position at the foot of
-each window. The program for this step is Notepad itself, `apps/notepad.py`.
+each window. The program for this step is the finished Notepad, the same as Dasha
+Framework's example `apps/notepad.py`.
 
 {download}`Download step 10 <../../apps/notepad.py>`
 

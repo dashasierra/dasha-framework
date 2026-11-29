@@ -1,6 +1,16 @@
-# Development guide
+# Contributing to Dasha Framework
+
+This guide is for working on Dasha Framework itself, rather than on an
+application built with it (for that, see the [developer guide](guide.md)):
+setting up a development environment, running the tests and checks,
+building the documentation and following the project's conventions. The sections on
+checks and releases describe the GitHub Actions workflows that check pull
+requests and publish releases.
 
 ## Setup
+
+Fork [the repository](https://github.com/dashasierra/dasha-framework) on
+GitHub, clone your fork, and create a virtual environment in the clone:
 
 ```bash
 python -m venv .venv
@@ -122,8 +132,8 @@ committed.
 
 ## Checks on pull requests
 
-A pull request into the default branch runs seven GitHub Actions workflows,
-found in `.github/workflows/`. Each is a separate check, so a failure shows
+Every pull request into `master` runs seven GitHub Actions workflows, found
+in `.github/workflows/`. Each is a separate check, so a failure shows
 exactly where the problem is:
 
 - **Format** (black), **Lint** (pylint) and **Type check** (mypy). Lint and
@@ -134,29 +144,38 @@ exactly where the problem is:
   supports. The tests measure coverage as they run, and each run's results
   appear on its summary page. A last job, **coverage (all platforms)**,
   combines what every run measured and fails if the total is under 95%. It
-  also fails if any test run failed, so it is the one check to require
-  before merging.
+  also fails if any test run failed, so it sums up every test run in one
+  check.
 - **Docs**: builds the documentation as Read the Docs does, treating every
   warning as an error.
 - **Package**: builds the package as PyPI would receive it, checks it with
-  twine, confirms that the wheel contains only `dasha`, then
-  installs it in a clean environment and runs it.
+  twine, confirms that the wheel contains only `dasha`, then installs it in
+  a clean environment and runs it.
 
-A pull request that changes `.github/workflows/`, such as Dependabot's
-updates to the actions, also runs **Dry run** (`dry-run.yml`). It builds the
-package with `build.yml` exactly as a release does, downloads it again as
-the release workflows do, and installs and runs it, but publishes nothing.
-No other check runs those steps before a release does. It can also be run
-by hand on any branch: Actions > Dry run > Run workflow.
+A pull request that changes `.github/workflows/`, such as an update to one
+of the actions they use, also runs **Dry run** (`dry-run.yml`). It builds
+the package with `build.yml` exactly as a release does, downloads it again
+as the release workflows do, and installs and runs it, but publishes
+nothing. No other check runs those steps before a release does. It can also
+be run by hand on any branch: Actions > Dry run > Run workflow.
 
 A check fails when its command exits with a non-zero status. The checks run
 the same commands as this guide, so running those yourself first saves a
-round trip. Commits pushed directly to the default branch run none of them.
+round trip. A pull request can be merged once every check has passed.
 
-## Releasing
+None of these checks needs a secret, so they work in a fork too: with
+Actions turned on in your fork, a pull request into your fork's `master`
+runs them, which lets you try a change before offering it. GitHub may hold
+the checks on a first-time contributor's pull request into this repository
+until a maintainer approves them.
 
-Dasha Framework is published by creating a release on GitHub. Two workflows in
-`.github/workflows/` watch for one:
+## Releases
+
+Releases are made by the maintainers. A contributor's part is the line in
+the "Unreleased" section of `CHANGELOG.md`: it becomes the release notes.
+
+Dasha Framework reaches TestPyPI and PyPI through releases on GitHub. Two
+workflows watch for one:
 
 - **Pre-release** (`pre-release.yml`) runs when a release marked as a
   pre-release is published, and uploads the package to TestPyPI.
@@ -168,21 +187,39 @@ Both call `build.yml`, which checks that the release's tag is `v` followed
 by `__version__` and that `CHANGELOG.md` has a dated section for that
 version, then builds the package and checks it as the Package check does.
 The built files are also attached to the GitHub release. Saving a draft
-release runs nothing; publishing the draft does.
+release runs nothing; publishing the draft does. The uploads use API tokens
+kept in the repository's secrets (`TEST_PYPI_API_TOKEN` and
+`PYPI_API_TOKEN`), through the `testpypi` and `pypi` environments.
 
-Before the first release, create two repository secrets (Settings >
-Secrets and variables > Actions):
+### The monthly release
 
-- `TEST_PYPI_API_TOKEN`: an API token from test.pypi.org.
-- `PYPI_API_TOKEN`: an API token from pypi.org.
+**Monthly release** (`monthly-release.yml`) makes a new patch release on
+the 1st of every month, if anything has reached `master` since the last
+release and the changelog's "Unreleased" section has entries. It acts as
+dashabot, the project's GitHub App, and:
 
-No username is needed with a token. Once the first upload has created the
-`dasha-framework` project on each index, you can replace each token with one
-limited to that project. GitHub creates the `testpypi` and `pypi`
-environments the first time the workflows run. In the repository's
-settings you can give them protection rules, such as a required reviewer.
+1. adds 1 to the patch of `__version__` (0.0.1 becomes 0.0.2);
+2. turns the "Unreleased" section of `CHANGELOG.md` into a dated section
+   for the new version, with a new, empty "Unreleased" above it, and
+   updates the links at the bottom;
+3. opens a pull request with these changes and merges it straight away;
+4. publishes the new version as a GitHub pre-release, with the changelog's
+   entries as its notes, so the Pre-release workflow uploads it to
+   TestPyPI.
 
-To release a version:
+Once the pre-release has been tried out, a maintainer edits the release on
+GitHub, unticks "Set as a pre-release" (and ticks "Set as the latest
+release") and updates it. The Release workflow then uploads that same
+version to PyPI.
+
+A month with nothing new is skipped; the run passes, and its summary says
+why. The workflow can also be run by hand (Actions > Monthly release > Run
+workflow). Its "Dry run" option, ticked by default, shows the changes and
+release notes it would make without changing anything.
+
+### Releasing by hand
+
+A version can also be released without waiting for the 1st:
 
 1. In a pull request, set `__version__` in `src/dasha/__init__.py` and
    add a section for the version to `CHANGELOG.md`
@@ -191,15 +228,15 @@ To release a version:
    The Tests check that both are there, and a release's build checks
    again, so a version cannot go out without them. Merge it once its
    checks pass.
-2. On GitHub, draft a new release on the default branch with a new tag
-   such as `v0.0.1`, using the version's changelog section as its notes.
-   Tick "Set as a pre-release" and publish it. The Pre-release workflow
-   uploads it to TestPyPI.
+2. On GitHub, draft a new release on `master` with a new tag such as
+   `v0.0.1`, using the version's changelog section as its notes. Tick
+   "Set as a pre-release" and publish it. The Pre-release workflow uploads
+   it to TestPyPI.
 3. Install it from TestPyPI in a clean environment and try it out:
 
-```bash
-python -m pip install -i https://test.pypi.org/simple/ dasha-framework==0.0.1
-```
+   ```bash
+   python -m pip install -i https://test.pypi.org/simple/ dasha-framework==0.0.1
+   ```
 
 4. Edit the release, untick "Set as a pre-release" and save it. The
    Release workflow uploads the same version to PyPI.
@@ -210,15 +247,20 @@ PyPI and TestPyPI never accept the same version twice, even after it has
 been deleted. If a version needs fixing after it has been uploaded, release
 a new version.
 
-PyPI's *Trusted Publishing* is a more secure alternative to tokens: nothing
-secret is stored in GitHub. To use it, add a trusted publisher on each
-index for this repository, naming the workflow (`pre-release.yml` or
-`release.yml`) and its environment (`testpypi` or `pypi`). Then give the
-publishing job `permissions: id-token: write` and remove its `password`.
+### In a fork
+
+The release workflows publish the `dasha-framework` project itself, so they
+only work in this repository: a fork has neither the PyPI tokens nor
+dashabot's credentials. GitHub leaves scheduled workflows such as Monthly
+release turned off in a fork, so leave it off, and don't publish GitHub
+releases in your fork: Pre-release and Release would run and fail. Dry run
+needs no secrets, and works in a fork as it does here.
 
 ## Building dasha with PyInstaller
 
-A PyInstaller build of dasha (`pyinstaller dasha.spec`) is a single program with
+PyInstaller is not in the `dev` extra, so install it on its own to make a
+build; the releases publish only the Python package. A PyInstaller build of
+dasha (`pyinstaller dasha.spec`) is a single program with
 no Python interpreter alongside it: its `sys.executable` is dasha itself. The
 desktop starts each application as `sys.executable -P -m dasha.host
 TARGET`, so the build needs an entry point that understands that command,
