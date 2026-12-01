@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-01
+
 ### Added
 
 - A fourth built-in theme, Vision: blue windows, grey dialogs, menus and status bar, and green buttons and highlights, on a grey desktop. These are the Default theme's colours before this release, except for the desktop. Choose it from the system menu's Themes (its letter is V), with `set_theme("vision")`, or start a theme file from it with `"base": "vision"`.
@@ -132,5 +134,6 @@ The first public release of Dasha Framework, a text-mode desktop and application
 - Documentation built with Sphinx for Read the Docs: an architecture guide, colour and shortcut tables generated from the code, a development guide, and an API reference generated from the docstrings.
 - A tutorial that builds Notepad in ten steps. Each step is a working program, with pictures of the screen along the way.
 
-[Unreleased]: https://github.com/dashasierra/dasha-framework/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/dashasierra/dasha-framework/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/dashasierra/dasha-framework/releases/tag/v0.0.2
 [0.0.1]: https://github.com/dashasierra/dasha-framework/releases/tag/v0.0.1
