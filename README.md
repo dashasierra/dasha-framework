@@ -295,7 +295,7 @@ The built pages are written to `docs/_build/html`.
 ## Project layout
 
 ```
-src/dasha/      the package (src layout, so tests run against the installed code)
+src/dasha/     the package (src layout, so tests run against the installed code)
 frozen/        the entry point of a PyInstaller build of dasha (dasha.spec)
 tests/         unittest test suite
 apps/          example applications and their tests (not in the package)
