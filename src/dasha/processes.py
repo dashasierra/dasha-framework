@@ -19,10 +19,23 @@ def which(name: str, path: str | None = None) -> str | None:
     :param name: The program, or a path to it.
     :param path: Folders to look in, or ``None`` for ``PATH``.
     """
-    if sys.platform != "win32" or os.path.dirname(name):
+    # if/else (not an early return) lets mypy skip the other platform's branch.
+    if sys.platform != "win32":  # pylint: disable=no-else-return
         return shutil.which(name, path=path)
-    # On Windows, shutil.which looks in the working folder first, even with
-    # a path given, so a program planted there would be found instead.
+    else:
+        return _windows_which(name, path)
+
+
+def _windows_which(name: str, path: str | None) -> str | None:
+    """``which`` on Windows, never looking in the working folder.
+
+    :param name: The program, or a path to it.
+    :param path: Folders to look in, or ``None`` for ``PATH``.
+    """
+    # shutil.which looks in the working folder first, even with a path
+    # given, so a program planted there would be found instead.
+    if os.path.dirname(name):
+        return shutil.which(name, path=path)
     folders = os.environ.get("PATH", os.defpath) if path is None else path
     for folder in folders.split(os.pathsep):
         folder = folder.strip().strip('"')
