@@ -1,7 +1,6 @@
 """Terminal: a shell or command-line program in a window."""
 
 import os
-import shutil
 import sys
 from collections.abc import Callable, Sequence
 from typing import Protocol
@@ -10,6 +9,7 @@ from dasha.application import Application
 from dasha.canvas import Rect
 from dasha.dialog import confirm, information
 from dasha.menu import Menu, MenuItem, separator
+from dasha.processes import which
 from dasha.shortcuts import pretty_key
 from dasha.style import BLACK, BRIGHT_GREEN, BRIGHT_WHITE, WHITE, Style
 from dasha.vt import encode_key
@@ -36,7 +36,7 @@ def marked(label: str, on: bool) -> str:
 
 def powershell() -> str | None:
     """The PowerShell on ``PATH`` (the newer ``pwsh`` first), if any."""
-    return shutil.which("pwsh") or shutil.which("powershell")
+    return which("pwsh") or which("powershell")
 
 
 def program_name(argv: Sequence[str]) -> str:
