@@ -14,17 +14,41 @@ class ConfigError(ValueError):
     """A settings file could not be used; the message explains why."""
 
 
-def read_json_object(path: Path) -> dict[str, object] | None:
+def _read_bytes(path: Path, limit: int | None, regular_only: bool) -> bytes:
+    """A file's bytes, at most one more than ``limit``.
+
+    :param path: The file.
+    :param limit: Most bytes wanted, if any.
+    :param regular_only: Whether to refuse anything but an ordinary file.
+    """
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    if regular_only:
+        # Opened without waiting, so a named pipe with no writer cannot hold
+        # things up; then checked, as opened, so it cannot be swapped after.
+        flags |= getattr(os, "O_NONBLOCK", 0)
+    with open(os.open(path, flags), "rb") as file:
+        if regular_only and not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+            raise ConfigError("not an ordinary file")
+        return file.read(-1 if limit is None else limit + 1)
+
+
+def read_json_object(
+    path: Path, *, limit: int | None = None, regular_only: bool = False
+) -> dict[str, object] | None:
     """Read a JSON object, or ``None`` if missing.
 
     :param path: The file.
+    :param limit: Largest file size allowed in bytes, if any.
+    :param regular_only: Whether to refuse anything but an ordinary file.
     """
     try:
-        raw = path.read_bytes()
+        raw = _read_bytes(path, limit, regular_only)
     except FileNotFoundError:
         return None
     except OSError as error:
         raise ConfigError(f"cannot read the file: {error.strerror}") from error
+    if limit is not None and len(raw) > limit:
+        raise ConfigError(f"the file is larger than {limit:,} bytes")
     encoding = "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
     try:
         data = json.loads(raw.decode(encoding))
