@@ -56,6 +56,15 @@ An application can also change the theme, by name or by the path of a theme
 file, with `self.set_theme(name="dark")`, just as the menu does. This is useful
 for an application running on its own, which has no system menu. On the
 desktop, only the application the user is working in can change the theme.
+An application in its own process reads a theme file itself and sends the
+desktop its contents, so `set_theme` returns `False`, and says why, if the
+file cannot be used. A theme from a file is used without being remembered,
+as the desktop has no file of its own to find again; a theme given by name
+is remembered as it is from the menu.
+
+Theme and colours files are at most 1 MiB (`theme.MAX_THEME_SIZE`). A theme
+given by name or path must be an ordinary file, not a folder or a named
+pipe.
 
 ## Changing colours in Settings...
 
