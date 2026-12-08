@@ -29,7 +29,7 @@ import dasha
 from dasha import logs, theme
 from dasha.inbox import Inbox
 from dasha.clipboard import CLIPBOARD
-from dasha.dialog import question
+from dasha.dialog import information, question
 from dasha.processes import DESKTOP_PID_VARIABLE, ProcessTree
 from dasha.events import MouseEvent
 from dasha.menu import Menu, MenuItem, separator
@@ -50,6 +50,7 @@ from dasha.protocol import (
     CLOSED_UNDER_IT,
     MINIMUM_VERSION,
     PROTOCOL_VERSION,
+    THEME_CONTENTS_VERSION,
     TimedConnection,
     Message,
     ProtocolError,
@@ -79,6 +80,20 @@ def refill(old: Menu, new: Menu) -> None:
             item.submenu = submenu  # the same menu, if it is open
     old.title, old.items = new.title, new.items
     old.after_window, old.on_open = new.after_window, new.on_open
+
+
+def _local_path(text: str) -> bool:
+    """Whether a path is a whole one on this computer: not a share or device.
+
+    :param text: The path.
+    """
+    if "\0" in text:
+        return False
+    if sys.platform == "win32" and text.startswith(("\\\\", "//")):
+        # \\server\share would connect to that computer, giving it the
+        # user's sign-in; \\.\ and \\?\ name devices and pipes.
+        return False
+    return Path(text).is_absolute()
 
 
 def _squeezed(name: str) -> str:
@@ -565,11 +580,52 @@ class AppHost:  # pylint: disable=too-many-instance-attributes
             # A theme for the whole desktop: asked by the application the
             # user is working in, as only it can have been told to.
             if self.can_take_front:
-                manager.set_theme(one_line(message["name"]))
+                self._theme(message)
         elif kind == "answer":
             self.server.answered(self, bool(message.get("ok")))
         elif kind == "bye":
             self.said_bye = True
+
+    def _theme(self, message: Message) -> None:
+        """Change the desktop's theme as the application asks.
+
+        :param message: The theme message.
+        """
+        manager = self.manager
+        if self.version >= THEME_CONTENTS_VERSION and "colours" in message:
+            settings = message["colours"]
+            if not isinstance(settings, dict):
+                raise ProtocolError("a theme's colours are an object")
+            self._use_theme_settings(settings)
+            return
+        name = one_line(message["name"])
+        if theme.is_plain_theme_name(name):
+            manager.set_theme(name)  # built in, or in the themes folder
+        elif not theme.is_theme_path(name):
+            return  # no theme can have that name ("C:x", say)
+        elif self.version >= THEME_CONTENTS_VERSION:
+            raise ProtocolError("a theme file's contents are sent, not its path")
+        elif _local_path(name):
+            # Versions 1 and 2 send a path, which the desktop reads: only a
+            # file of this computer's, and only an ordinary one.
+            manager.set_theme(name)
+
+    def _use_theme_settings(self, settings: dict[str, object]) -> None:
+        """Use a theme sent as a theme file's contents.
+
+        :param settings: The file's contents.
+        """
+        manager = self.manager
+        if manager.colours_locked:
+            return
+        try:
+            colours = theme.build_theme(settings)
+        except theme.ThemeError as error:
+            if manager.can_show_dialogs:
+                manager.execute(information("Themes", str(error)))
+            return
+        # Not remembered: the desktop has no file of its own to find again.
+        manager.use_theme(colours, None)
 
     def _request(self, window: RemoteWindow | None, op: str) -> None:
         """Do a window request from the application.
@@ -771,6 +827,16 @@ class AppServer:  # pylint: disable=too-many-instance-attributes
 
     def _read_all(self, connection: Connection) -> None:
         if not self._authenticate(connection):
+            close_connection(connection)
+            return
+        # Every application knows the key, so it could connect again and
+        # again saying nothing, each connection holding a thread here for
+        # good. Its hello comes at once, as an application sends it then.
+        try:
+            spoke = connection.poll(self.handshake_timeout)
+        except (EOFError, OSError):
+            spoke = False
+        if not spoke:
             close_connection(connection)
             return
         while True:  # waiting in put while this application has too much waiting
