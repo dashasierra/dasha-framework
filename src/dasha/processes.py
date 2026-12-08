@@ -1,7 +1,8 @@
-"""Ending application process trees reliably."""
+"""Finding programs, and ending application process trees reliably."""
 
 import ctypes
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -10,6 +11,25 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any
+
+
+def which(name: str, path: str | None = None) -> str | None:
+    """A program's path, found only in the folders ``PATH`` names, or ``None``.
+
+    :param name: The program, or a path to it.
+    :param path: Folders to look in, or ``None`` for ``PATH``.
+    """
+    if sys.platform != "win32" or os.path.dirname(name):
+        return shutil.which(name, path=path)
+    # On Windows, shutil.which looks in the working folder first, even with
+    # a path given, so a program planted there would be found instead.
+    folders = os.environ.get("PATH", os.defpath) if path is None else path
+    for folder in folders.split(os.pathsep):
+        folder = folder.strip().strip('"')
+        if folder and (found := shutil.which(os.path.join(folder, name))):
+            return found
+    return None
+
 
 _CREATE_SUSPENDED = 0x4
 _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
