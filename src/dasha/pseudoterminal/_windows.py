@@ -196,7 +196,7 @@ class WindowsConPty(PseudoTerminal):  # pylint: disable=too-many-instance-attrib
     ) -> None:
         if not HAS_CONPTY:
             raise OSError("The terminal needs Windows 10 version 1809 or later.")
-        find_program(argv, env)
+        program = find_program(argv, env)
         if cwd is not None and not os.path.isdir(cwd):
             raise NotADirectoryError(20, "Not a folder", cwd)
         # Ours: what we write, and what we read. Its: the other ends.
@@ -219,7 +219,7 @@ class WindowsConPty(PseudoTerminal):  # pylint: disable=too-many-instance-attrib
                     f"Cannot make a pseudoconsole (error {result & 0xFFFFFFFF:#x})"
                 )
             self._console = console.value
-            self._create_process(argv, cwd, env)
+            self._create_process(program, argv, cwd, env)
         except BaseException:
             self._close_everything()
             raise
@@ -231,8 +231,26 @@ class WindowsConPty(PseudoTerminal):  # pylint: disable=too-many-instance-attrib
         self._waiter.start()
 
     def _create_process(
-        self, argv: list[str], cwd: str | None, env: Mapping[str, str] | None
+        self,
+        program: str,
+        argv: list[str],
+        cwd: str | None,
+        env: Mapping[str, str] | None,
     ) -> None:
+        """Start the program in the pseudoconsole.
+
+        :param program: The program's path, as ``find_program`` found it.
+        :param argv: The program and its arguments.
+        :param cwd: Working folder, if any.
+        :param env: Environment, or ``None`` for this process's.
+        """
+        # Named in full: given only a name, Windows looks in the desktop's
+        # own folder first, so a program planted there would run instead. A
+        # batch file is run by cmd.exe, which looks again for the name on
+        # the command line, so that is the full path too.
+        line = list(argv)
+        if os.path.splitext(program)[1].lower() in (".bat", ".cmd"):
+            line[0] = program
         size = ctypes.c_size_t()
         _InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(size))
         attributes = ctypes.create_string_buffer(size.value)
@@ -261,11 +279,11 @@ class WindowsConPty(PseudoTerminal):  # pylint: disable=too-many-instance-attrib
                 lpAttributeList=ctypes.cast(attributes, ctypes.c_void_p),
             )
             information = _ProcessInformation()
-            command = ctypes.create_unicode_buffer(subprocess.list2cmdline(argv))
+            command = ctypes.create_unicode_buffer(subprocess.list2cmdline(line))
             block = None if env is None else _environment_block(env)
             _check(
                 _CreateProcessW(
-                    None,
+                    program,
                     command,
                     None,
                     None,
