@@ -253,6 +253,8 @@ class RemoteWindow(Window):  # pylint: disable=too-many-instance-attributes
         for offset, runs in enumerate(self._runs[: interior.height]):
             column = interior.column
             for text, style in runs:
+                if column >= interior.right:
+                    break  # the rest is clipped: a row of a million runs costs no more
                 canvas.write(interior.row + offset, column, text, style, clip=interior)
                 column += len(text)
 
