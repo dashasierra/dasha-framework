@@ -10,6 +10,7 @@ from pathlib import Path
 
 from dasha import registry
 from dasha.printing import say
+from dasha.processes import which
 from dasha.registry import (
     AppEntry,
     ManifestError,
@@ -139,9 +140,9 @@ def base_python(explicit: str | None = None) -> list[str] | str:
         candidates = [[sys.executable]]
     else:
         candidates = [
-            [found] for name in ("python3", "python") if (found := shutil.which(name))
+            [found] for name in ("python3", "python") if (found := which(name))
         ]
-        if (launcher := shutil.which("py")) is not None:
+        if (launcher := which("py")) is not None:
             candidates.append([launcher, "-3"])
         if not candidates:
             return "no Python found on PATH to make it with: give one with --python"
