@@ -35,6 +35,10 @@ def _read_classes(script: Path) -> tuple[list[str], set[str]]:
         tree = ast.parse(script.read_text(encoding="utf-8"), str(script))
     except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
         return [], set()
+    except (RecursionError, MemoryError):
+        # Nested too deeply to parse ("x = 1 + 1 + ..."): only the parser's
+        # stack ran out, so the desktop carries on.
+        return [], set()
     classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
     bases = {node.name: {_base_name(base) for base in node.bases} for node in classes}
     applications = {"Application"}

@@ -522,6 +522,10 @@ THEMES_FOLDER = Path.home() / ".dasha" / "themes"
 """
 
 
+MAX_THEME_SIZE = 1024 * 1024
+"""Largest theme or colours file read, in bytes."""
+
+
 class ThemeError(ValueError):
     """An unusable colours file."""
 
@@ -681,16 +685,23 @@ def build_theme(
 
 
 def load_theme(
-    path: Path, *, monochrome: bool = False, no_colour: bool = False
+    path: Path,
+    *,
+    monochrome: bool = False,
+    no_colour: bool = False,
+    regular_only: bool = False,
 ) -> Theme:
     """Load a colours file as a theme.
 
     :param path: The colours file.
     :param monochrome: Whether to force the monochrome base.
     :param no_colour: Whether ``NO_COLOR`` is set.
+    :param regular_only: Whether to refuse anything but an ordinary file.
     """
     try:
-        settings = read_json_object(path)
+        settings = read_json_object(
+            path, limit=MAX_THEME_SIZE, regular_only=regular_only
+        )
     except ConfigError as error:
         raise ThemeError(str(error)) from error
     use_monochrome = monochrome or (no_colour and "base" not in (settings or {}))
@@ -725,13 +736,41 @@ def load_named_theme(
     text = str(name)
     if isinstance(name, str) and name in BASES:
         return dict(BASES["monochrome" if monochrome else name])
-    is_path = isinstance(name, Path) or any(
-        mark in text for mark in ("/", "\\", ".json")
-    )
-    path = Path(text).expanduser() if is_path else folder / f"{text}.json"
+    path = Path(text).expanduser() if is_theme_path(name) else folder / f"{text}.json"
     if not path.is_file():
         raise ThemeError(f'no theme "{text}" ({path} is not there)')
-    return load_theme(path, monochrome=monochrome)
+    return load_theme(path, monochrome=monochrome, regular_only=True)
+
+
+def is_theme_path(name: str | Path) -> bool:
+    """Whether a theme is named by its file's path, not by its name.
+
+    :param name: Theme name or path.
+    """
+    return isinstance(name, Path) or any(mark in name for mark in ("/", "\\", ".json"))
+
+
+def is_plain_theme_name(name: str) -> bool:
+    """Whether a name can only mean a built-in theme or one in the themes folder.
+
+    :param name: Theme name.
+    """
+    return bool(name) and not is_theme_path(name) and not set(name) & {":", "\0"}
+
+
+def theme_file_settings(path: Path) -> dict[str, object]:
+    """A theme file's contents, checked as a theme.
+
+    :param path: The theme file.
+    """
+    try:
+        settings = read_json_object(path, limit=MAX_THEME_SIZE, regular_only=True)
+    except ConfigError as error:
+        raise ThemeError(str(error)) from error
+    if settings is None:
+        raise ThemeError(f'no theme "{path}" ({path} is not there)')
+    build_theme(settings)
+    return settings
 
 
 def theme_to_json(

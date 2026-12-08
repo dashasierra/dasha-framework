@@ -14,11 +14,14 @@ from dasha.canvas import Rect
 from dasha.events import MouseEvent
 from dasha.style import Colour, Rgb, Style
 
-PROTOCOL_VERSION = 2
+PROTOCOL_VERSION = 3
 """The protocol version."""
 
 MINIMUM_VERSION = 1
 """Oldest protocol version understood."""
+
+THEME_CONTENTS_VERSION = 3
+"""First version in which an application sends a theme file's contents, not its path."""
 
 WINDOW_STYLES = (
     "frame_style",

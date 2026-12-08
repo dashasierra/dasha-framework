@@ -2,7 +2,9 @@
 
 import json
 import os
+import sys
 import tempfile
+import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -16,6 +18,7 @@ from dasha.dialog import Dialog, MenuPopup
 from dasha.hosting import AppHost, AppServer
 from dasha.manager import PresentationManager
 from dasha.menu import Menu, MenuItem
+from dasha.protocol import ProtocolError
 from dasha.registry import read_theme_setting, save_theme_setting
 from dasha.remote import RemoteWindow
 from dasha.settings import SettingsDialog
@@ -90,6 +93,44 @@ class ThemeFilesTests(Folder):
         self.write("broken", {"colours": {"nope": {}}})
         with self.assertRaisesRegex(theme.ThemeError, "unknown role"):
             theme.load_named_theme("broken", self.folder)
+
+    def test_too_large(self) -> None:
+        """A theme file larger than MAX_THEME_SIZE is refused, unread."""
+        big = {"base": "dark", "padding": "x" * theme.MAX_THEME_SIZE}
+        path = self.write("big", big)
+        for load in (
+            lambda: theme.load_named_theme("big", self.folder),
+            lambda: theme.load_theme(path),
+            lambda: theme.theme_file_settings(path),
+        ):
+            with self.assertRaisesRegex(theme.ThemeError, "larger than"):
+                load()
+
+    def test_only_an_ordinary_file_by_name(self) -> None:
+        """A folder named as a theme is refused."""
+        (self.folder / "odd.json").mkdir()
+        with self.assertRaises(theme.ThemeError):
+            theme.theme_file_settings(self.folder / "odd.json")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "named pipes")
+    def test_a_named_pipe_is_not_waited_on(self) -> None:
+        """A named pipe with no writer is refused at once, not waited on."""
+        fifo = self.folder / "pipe.json"
+        getattr(os, "mkfifo")(fifo)  # POSIX only
+        with self.assertRaisesRegex(theme.ThemeError, "not an ordinary file"):
+            theme.theme_file_settings(fifo)
+        with self.assertRaisesRegex(theme.ThemeError, "not an ordinary file"):
+            theme.load_theme(fifo, regular_only=True)
+
+    def test_names_and_paths(self) -> None:
+        """What names a file, and what can only be a name."""
+        for name in ("a/b", "a\\b", "ocean.json", Path("ocean")):
+            self.assertTrue(theme.is_theme_path(name), name)
+        for name in ("ocean", "dark", "my theme"):
+            self.assertFalse(theme.is_theme_path(name), name)
+            self.assertTrue(theme.is_plain_theme_name(name), name)
+        for name in ("", "C:ocean", "a:b", "a\0b", "a/b", "b.json"):
+            self.assertFalse(theme.is_plain_theme_name(name), name)
 
     def test_dark_has_every_role(self) -> None:
         """Dark is a whole theme: light text on black and dark grey."""
@@ -323,9 +364,80 @@ class ApplicationsTests(Folder):
         """Only the one the user is working in."""
         (back, _), (front, _) = self.hosts
         back.handle({"type": "theme", "name": "dark"})
+        back.handle({"type": "theme", "colours": OCEAN})
         self.assertEqual(self.manager.theme_name, "default")
-        front.handle({"type": "theme", "name": str(self.folder / "ocean.json")})
-        self.assertEqual(self.manager.theme_name, str(self.folder / "ocean.json"))
+        front.handle({"type": "theme", "name": "ocean"})
+        self.assertEqual(self.manager.theme_name, "ocean")
+
+    def test_a_theme_files_contents(self) -> None:
+        """From version 3, a theme file's contents, used but not remembered."""
+        (_, _), (front, _) = self.hosts
+        self.manager.remember_theme = True
+        self.manager.set_theme("dark")
+        front.handle({"type": "theme", "colours": OCEAN})
+        self.assertEqual(theme.current_theme(), theme.build_theme(OCEAN))
+        self.assertIsNone(self.manager.theme_name)
+        self.assertEqual(read_theme_setting(self.settings), "dark")
+        front.handle({"type": "theme", "colours": {"colours": {"no.such": {}}}})
+        self.assertEqual(theme.current_theme(), theme.build_theme(OCEAN))
+
+    def test_a_version_3_application_never_sends_a_path(self) -> None:
+        """A path, or colours that are not an object, end it."""
+        (_, _), (front, _) = self.hosts
+        for message in (
+            {"type": "theme", "name": str(self.folder / "ocean.json")},
+            {"type": "theme", "colours": "ocean"},
+        ):
+            with self.subTest(message=message):
+                with self.assertRaises(ProtocolError):
+                    front.handle(message)
+        self.assertEqual(self.manager.theme_name, "default")
+
+    def test_an_earlier_application_sends_a_path(self) -> None:
+        """Versions 1 and 2 send a path: a whole one of this computer's."""
+        (_, _), (front, _) = self.hosts
+        self.manager.remember_theme = True
+        ocean = str(self.folder / "ocean.json")
+        for version in (1, 2):
+            with self.subTest(version=version):
+                front.version = version
+                self.manager.set_theme("default")
+                # Contents are not part of versions 1 and 2: only the name counts.
+                front.handle({"type": "theme", "name": "dark", "colours": OCEAN})
+                self.assertEqual(self.manager.theme_name, "dark")
+                self.manager.set_theme("default")
+                front.handle({"type": "theme", "name": "themes/ocean.json"})
+                self.assertEqual(self.manager.theme_name, "default")
+                front.handle({"type": "theme", "name": ocean})
+                self.assertEqual(self.manager.theme_name, ocean)
+                self.assertEqual(read_theme_setting(self.settings), ocean)
+
+    def test_a_name_is_only_a_name(self) -> None:
+        """A name cannot reach outside the themes folder."""
+        (_, _), (front, _) = self.hosts
+        for version in (2, 3):
+            front.version = version
+            for name in ("C:ocean", "ocean:stream", "oce\0an"):
+                with self.subTest(version=version, name=name):
+                    front.handle({"type": "theme", "name": name})
+                    self.assertEqual(self.manager.theme_name, "default")
+
+    @unittest.skipUnless(sys.platform == "win32", "shares are named so on Windows")
+    def test_never_another_computers_file(self) -> None:
+        """A share or device path from an earlier application is not opened."""
+        (_, _), (front, _) = self.hosts
+        front.version = 2
+        for name in (
+            r"\\server\share\ocean.json",
+            "//server/share/ocean.json",
+            "\\\\?\\" + str(self.folder / "ocean.json"),
+            "\\\\.\\" + str(self.folder / "ocean.json"),
+        ):
+            with self.subTest(name=name):
+                with mock.patch.object(theme, "load_named_theme") as load:
+                    front.handle({"type": "theme", "name": name})
+                load.assert_not_called()
+                self.assertEqual(self.manager.theme_name, "default")
 
 
 class NoColourTests(Folder):
@@ -416,14 +528,48 @@ class ClientTests(ThemeIsolation):
         self.addCleanup(self.manager.stop_listening)
         self.manager.launch(Hello)
 
+    def theme_file(self, data: object) -> Path:
+        """A theme file of the test's own.
+
+        :param data: Its JSON contents.
+        """
+        folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "ocean.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
     def test_asks_the_desktop(self) -> None:
-        """Asks the desktop."""
+        """A name is sent; a file is read here, and its contents sent."""
         self.assertEqual(self.manager.theme_name, "dark")
-        self.manager.set_theme("ocean")
-        self.manager.set_theme(Path("themes/ocean.json"))
+        path = self.theme_file(OCEAN)
+        self.assertTrue(self.manager.set_theme("ocean"))
+        self.assertTrue(self.manager.set_theme(path))
+        self.assertTrue(self.manager.set_theme(str(path)))
         sent = of_type(drain(self.desktop), "theme")
-        self.assertEqual(sent[0]["name"], "ocean")
-        self.assertEqual(Path(sent[1]["name"]), Path("themes/ocean.json").resolve())
+        self.assertEqual(sent[0], {"type": "theme", "name": "ocean"})
+        self.assertEqual(sent[1], {"type": "theme", "colours": OCEAN})
+        self.assertEqual(sent[2], sent[1])
+
+    def test_a_file_that_cannot_be_used(self) -> None:
+        """One missing or not a theme is told of here, and nothing is sent."""
+        bad = self.theme_file({"colours": {"no.such": {}}})
+        with mock.patch.object(self.manager, "_theme_problem") as problem:
+            self.assertFalse(self.manager.set_theme(bad.parent / "missing.json"))
+            self.assertFalse(self.manager.set_theme(bad))
+        self.assertEqual(problem.call_count, 2)
+        self.assertIn("unknown role", problem.call_args.args[0])
+        self.assertEqual(of_type(drain(self.desktop), "theme"), [])
+
+    def test_an_earlier_desktop_is_sent_the_path(self) -> None:
+        """A desktop of version 1 or 2 reads the file itself."""
+        for version in (1, 2):
+            desktop, app_end = pipe()
+            manager = ClientManager(app_end, {**WELCOME, "version": version})
+            self.addCleanup(manager.stop_listening)
+            manager.set_theme(Path("themes/ocean.json"))
+            sent = of_type(drain(desktop), "theme")
+            self.assertEqual(Path(sent[0]["name"]), Path("themes/ocean.json").resolve())
 
     def test_takes_the_desktops(self) -> None:
         """A theme from the desktop is put on at once."""

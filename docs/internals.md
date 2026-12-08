@@ -464,8 +464,20 @@ outlives its desktop.
 - **Starting.** An application that has not connected within
   `start_timeout` (30 seconds) is ended and reported. One that has connected
   but shows nothing is asked about instead (see "Loading" above).
-- **Protocol version.** `PROTOCOL_VERSION` is 2. Version 1 was the first
-  release. Version 2 sends the colour roles added since (`theme.NEWER_ROLES`,
+- **Protocol version.** `PROTOCOL_VERSION` is 3. Version 1 was the first
+  release. Version 3 changes how an application asks for a theme from a
+  file (`set_theme`): it reads the file itself, and sends its contents
+  (`{"type": "theme", "colours": {...}}`, as the file holds them), so the
+  desktop never opens a file that an application names. Such a theme is
+  not remembered. A theme asked for by name still sends `"name"`, which
+  must be a plain name (built in, or in the themes folder: no `/`, `\`,
+  `:` or `.json`); a version 3 application that sends a path is ended. An
+  application of version 1 or 2 still sends the path, as `"name"`: the
+  desktop reads it only if it is a whole path on this computer (not
+  `\\server\share`, `\\?\` or `\\.\` on Windows) to an ordinary file of at
+  most `theme.MAX_THEME_SIZE`, and remembers it, as before. A version 3
+  application talking to a desktop of version 1 or 2 sends the path too.
+  Version 2 sends the colour roles added since (`theme.NEWER_ROLES`,
   such as `tabs.disabled`) in a theme, which version 1 would refuse. Its
   `window` message also gives the window's `min_width` and `min_height`
   (`"min_size"`), which the desktop keeps to when resizing it; its other

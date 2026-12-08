@@ -29,6 +29,29 @@ WHEEL_LINES = 3
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 """Bracketed paste markers."""
 
+_PASTE_ENDS = (PASTE_END, "\x9b201~")
+"""The paste end marker, with 7-bit and 8-bit CSI."""
+
+
+def _without_paste_ends(text: str) -> str:
+    """Text with no paste end marker, however many are nested.
+
+    :param text: The pasted text.
+    """
+    if "201~" not in text:
+        return text  # the common case
+    kept: list[str] = []
+    for char in text:
+        kept.append(char)
+        if char != "~":
+            continue
+        # The kept text never holds a marker, so a new one can only end here.
+        for mark in _PASTE_ENDS:
+            if "".join(kept[-len(mark) :]) == mark:
+                del kept[-len(mark) :]
+                break
+    return "".join(kept)
+
 
 def shown_text(text: str) -> str:
     """How a cell's text is drawn.
@@ -365,7 +388,9 @@ class TerminalView(Widget):  # pylint: disable=too-many-instance-attributes
         """
         text = text.replace("\r\n", "\r").replace("\n", "\r")
         if self.screen.bracketed_paste:
-            text = PASTE_START + text.replace(PASTE_END, "") + PASTE_END
+            # Removed once only, "\x1b[20\x1b[201~1~" would leave one behind,
+            # ending the paste early: what followed would run as typed.
+            text = PASTE_START + _without_paste_ends(text) + PASTE_END
         self.send(text.encode("utf-8", "replace"))
         return True
 

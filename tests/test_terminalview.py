@@ -324,6 +324,34 @@ class KeyTests(_View):
         self.window.handle_paste("x\x1b[201~y")
         self.assertEqual(bytes(self.pty.sent), b"\x1b[200~xy\x1b[201~")
 
+    def test_a_paste_cannot_end_itself(self) -> None:
+        """No end marker survives in a paste, however it is hidden."""
+        self.output("\x1b[?2004h")
+        for hidden in (
+            "\x1b[20\x1b[201~1~",
+            "\x1b[2\x1b[20\x1b[201~1~01~",
+            "\x1b[20\x9b201~1~",
+            "\x9b20\x1b[201~1~",
+        ):
+            with self.subTest(hidden=hidden):
+                self.pty.sent.clear()
+                self.window.handle_paste(f"a{hidden}rm -rf ~\n")
+                sent = bytes(self.pty.sent)
+                self.assertTrue(sent.startswith(b"\x1b[200~a"))
+                self.assertTrue(sent.endswith(b"rm -rf ~\r\x1b[201~"))
+                inside = sent[len(b"\x1b[200~") : -len(b"\x1b[201~")]
+                self.assertNotIn(b"\x1b[201~", inside)
+                self.assertNotIn("\x9b201~".encode(), inside)
+
+    def test_nested_end_markers_take_no_time(self) -> None:
+        """Deeply nested markers are removed in one pass."""
+        self.output("\x1b[?2004h")
+        depth = 20000
+        started = time.monotonic()
+        self.window.handle_paste("\x1b[20" * depth + "\x1b[201~" + "1~" * depth)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(bytes(self.pty.sent), b"\x1b[200~\x1b[201~")
+
     def test_copy_and_paste_keys(self) -> None:
         """Copy and paste keys."""
         shortcuts = Shortcuts({"terminal_copy": ["f7"], "terminal_paste": ["f8"]})

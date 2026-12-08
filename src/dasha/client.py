@@ -24,6 +24,7 @@ from dasha.protocol import (
     ADDRESS_VARIABLE,
     MINIMUM_VERSION,
     PROTOCOL_VERSION,
+    THEME_CONTENTS_VERSION,
     WINDOW_FRAME,
     WINDOW_STYLES,
     Message,
@@ -278,16 +279,27 @@ class ClientManager(PresentationManager):
         self._send("request", id=None, op="exit")
 
     def set_theme(self, name: str | Path, *, remember: bool | None = None) -> bool:
-        """Ask the desktop to change theme; always ``True``.
+        """Ask the desktop to change theme; ``False`` if its file cannot be used.
 
         :param name: Theme name or file path.
         :param remember: Whether to remember the choice, if specified.
         """
         del remember  # the desktop's to decide
         text = str(name)
-        if isinstance(name, Path) or any(m in text for m in ("/", "\\", ".json")):
-            text = str(Path(text).expanduser().resolve())
-        self._send("theme", name=text)
+        if not theme.is_theme_path(name):
+            self._send("theme", name=text)
+            return True
+        path = Path(text).expanduser().resolve()
+        if self.version < THEME_CONTENTS_VERSION:
+            self._send("theme", name=str(path))  # the desktop reads it
+            return True
+        # Read here, so the desktop never opens a file an application names.
+        try:
+            settings = theme.theme_file_settings(path)
+        except theme.ThemeError as error:
+            self._theme_problem(str(error))
+            return False
+        self._send("theme", colours=settings)
         return True
 
     def _request(self, window: Window | None, op: str) -> None:

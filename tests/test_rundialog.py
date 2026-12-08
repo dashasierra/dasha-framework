@@ -172,6 +172,13 @@ class FindingTests(Script):
         self.assertEqual(find_classes(self.script), [])
         self.assertEqual(find_classes(self.root / "missing.py"), [])
 
+    def test_too_deep_to_parse(self) -> None:
+        """A script nested past the parser's limits has nothing to find."""
+        for text in ("x = " + "+".join(["1"] * 300_000), "-" * 200_000 + "1"):
+            self.script.write_text(text, encoding="utf-8")
+            self.assertEqual(find_classes(self.script), [])
+            self.assertEqual(likely_class(self.script), "")
+
     def test_a_venv_beside_it(self) -> None:
         """A venv beside it."""
         self.assertIsNone(find_venv(self.script))

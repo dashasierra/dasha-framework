@@ -2,10 +2,11 @@
 
 import os
 import queue
-import shutil
 import threading
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
+
+from dasha.processes import which
 
 READ_SIZE = 65536
 """The most bytes read from the program at once."""
@@ -148,12 +149,14 @@ class PseudoTerminal(ABC):
         return False
 
 
-def find_program(argv: Sequence[str], env: Mapping[str, str] | None) -> None:
-    """Raise ``FileNotFoundError`` if the program is missing.
+def find_program(argv: Sequence[str], env: Mapping[str, str] | None) -> str:
+    """The program's path; raise ``FileNotFoundError`` if it is missing.
 
     :param argv: The program and its arguments.
     :param env: Environment, or ``None`` for this process's.
     """
     path = (os.environ if env is None else env).get("PATH")
-    if shutil.which(argv[0], path=path) is None:
+    found = which(argv[0], path=path)
+    if found is None:
         raise FileNotFoundError(2, "No such program", argv[0])
+    return found

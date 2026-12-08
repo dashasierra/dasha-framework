@@ -5,6 +5,7 @@
 import html
 import re
 import string
+from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
@@ -26,6 +27,7 @@ MAX_DEPTH = 16
 _MAX_INLINE_DEPTH = 8
 _SCAN_LIMIT = 2000
 """How far to look for a link's target."""
+_TICKS = re.compile("`+")
 _NARROWEST = 8
 """Least width left by nesting."""
 _NARROWEST_COLUMN = 3
@@ -530,6 +532,7 @@ class _Inline:  # pylint: disable=too-few-public-methods
         # and over.
         self._no_end: set[tuple[str, int]] = set()
         self._brackets: dict[int, int] | None = None
+        self._tick_runs: tuple[list[int], list[int], dict[int, list[int]]] | None = None
 
     def spans(self) -> list[Span]:
         """The pieces of the text."""
@@ -596,37 +599,56 @@ class _Inline:  # pylint: disable=too-few-public-methods
         self._emit("\n", self.kind)
         return at + 1
 
-    def _run_at(self, at: int) -> int:
+    def _run_at(self, at: int, limit: int | None = None) -> int:
         """Run length of a repeated character.
 
         :param at: Position.
+        :param limit: Longest run counted, if any.
         """
+        stop = len(self.text) if limit is None else min(len(self.text), at + limit)
         end = at
-        while end < len(self.text) and self.text[end] == self.text[at]:
+        while end < stop and self.text[end] == self.text[at]:
             end += 1
         return end - at
 
+    def _ticks(self) -> tuple[list[int], list[int], dict[int, list[int]]]:
+        """Every run of backticks: starts, ends, and starts by length."""
+        if self._tick_runs is None:
+            starts: list[int] = []
+            ends: list[int] = []
+            by_size: dict[int, list[int]] = {}
+            for match in _TICKS.finditer(self.text):
+                starts.append(match.start())
+                ends.append(match.end())
+                by_size.setdefault(match.end() - match.start(), []).append(
+                    match.start()
+                )
+            self._tick_runs = (starts, ends, by_size)
+        return self._tick_runs
+
     def _code(self, at: int) -> int | None:
-        size = self._run_at(at)
-        if ("`", size) in self._no_end:
+        # Found among runs listed once, not by reading on from each backtick,
+        # which took time growing with the square of a run's length.
+        starts, ends, by_size = self._ticks()
+        end = ends[bisect_right(starts, at) - 1]
+        size = end - at
+        # It closes at the first later run exactly as long.
+        closers = by_size.get(size, [])
+        found = bisect_left(closers, end)
+        if found == len(closers):
             return None
-        end = at + size
-        while (end := self.text.find("`", end)) != -1:
-            run = self._run_at(end)
-            if run == size:
-                code = self.text[at + size : end].replace("\n", " ")
-                if code.startswith(" ") and code.endswith(" ") and code.strip():
-                    code = code[1:-1]
-                self._emit(code, self.kind if self.kind in (LINK, HEADING) else CODE)
-                return end + size
-            end += run
-        self._no_end.add(("`", size))
-        return None
+        close = closers[found]
+        code = self.text[end:close].replace("\n", " ")
+        if code.startswith(" ") and code.endswith(" ") and code.strip():
+            code = code[1:-1]
+        self._emit(code, self.kind if self.kind in (LINK, HEADING) else CODE)
+        return close + size
 
     def _emphasis(self, at: int) -> int | None:
         char = self.text[at]
-        run = self._run_at(at)
-        size = min(run, 3)
+        # Only up to three count: a long run is not read to its end again
+        # from each of its characters.
+        size = self._run_at(at, limit=3)
         before = self.text[at - 1] if at else " "
         after = self.text[at + size : at + size + 1]
         if (

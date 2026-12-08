@@ -125,6 +125,18 @@ class CheckedMessagesTests(Desktop):
             window.focused.key_help(self.manager.shortcuts), [("F1", "a b")]
         )
 
+    def test_a_row_of_a_million_runs_is_drawn_only_to_the_edge(self) -> None:
+        """Runs past a window's edge are not drawn, frame after frame."""
+        runs = [["a", 0]] * 1_000_000
+        paint = {"type": "paint", "id": 1, "styles": [[None, None, 0, 0, 0]],
+                 "size": [10, 2], "rows": [[0, runs]]}  # fmt: skip
+        self.dispatch(self.editor, paint)
+        self.assertIn(self.editor, self.server.hosts)
+        canvas = Canvas(80, 24)
+        with mock.patch.object(Canvas, "write", autospec=True) as write:
+            self.manager.compose(canvas)
+        self.assertLess(write.call_count, 1000)
+
     def test_too_many_windows_ends_it(self) -> None:
         """An application that opens window after window is ended."""
         for number in range(2, MAX_WINDOWS + 2):
@@ -405,6 +417,39 @@ class HoldingUpTests(Desktop):
                     stalled.recv_bytes()  # the challenge, at first
             self.fail("the stalled connection was not dropped")
         self.addCleanup(self.server.stop_all, 0)
+
+    def test_a_silent_connection_is_dropped(self) -> None:
+        """One that knows the key but never says hello is let go."""
+        self.server.handshake_timeout = 0.5
+        self.server._listen()
+        silent = Client(self.server.address, authkey=self.server.authkey)
+        self.addCleanup(silent.close)
+        started = time.monotonic()
+        with self.assertRaises((EOFError, OSError)):  # dropped: the end
+            while time.monotonic() - started < 5:
+                if silent.poll(0.2):
+                    silent.recv_bytes()
+            self.fail("the silent connection was not dropped")
+        self.assertEqual(len(self.server.inbox), 0)
+
+    def test_a_prompt_hello_is_heard(self) -> None:
+        """One that says hello at once is greeted, as ever."""
+        self.server.handshake_timeout = 0.5
+        self.server._listen()
+        host = AppHost(self.server, "x:Y", "Prompt")
+        self.server.hosts.append(host)
+        self.server._by_token[host.token] = host
+        prompt = Client(self.server.address, authkey=self.server.authkey)
+        self.addCleanup(prompt.close)
+        hello = {"version": PROTOCOL_VERSION, "token": host.token}
+        prompt.send_bytes(encode("hello", **hello))
+        started = time.monotonic()
+        while host.connection is None and time.monotonic() - started < 5:
+            self.server.poll()
+            time.sleep(0.01)
+        self.assertIsNotNone(host.connection)
+        self.assertTrue(prompt.poll(5))
+        self.assertEqual(protocol.decode(prompt.recv_bytes())["type"], "welcome")
 
     def test_shutting_down_asks_about_one_that_never_answers(self) -> None:
         """Shutdown asks about one that never answers."""

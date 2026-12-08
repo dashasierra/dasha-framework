@@ -19,6 +19,9 @@ from dasha.registry import (
     manifest_text,
     read_autostart,
     read_manifest,
+    read_theme_setting,
+    save_autostart_setting,
+    save_theme_setting,
     slug,
     split_script,
     venv_has_dasha,
@@ -159,6 +162,9 @@ class ManifestTests(Folder):
         self.assertEqual(
             read_manifest(path), entry.__class__(**{**vars(entry), "manifest": path})
         )
+        controls = AppEntry(id="c", name="a\x00\x1b\x7f\x9b b", target="c.py")
+        path = write_manifest(controls, self.root / "apps")
+        self.assertEqual(read_manifest(path).name, controls.name)
         module = AppEntry(id="m", name="M", target="pkg.mod:M")
         self.assertEqual(
             manifest_text(module), 'name = "M"\nmodule = "pkg.mod"\nclass = "M"\n'
@@ -184,6 +190,15 @@ class AutostartTests(Folder):
         ):
             with self.assertRaises(ManifestError, msg=text):
                 read_autostart(self.write("settings.toml", text))
+
+    def test_any_theme_name_leaves_the_file_readable(self) -> None:
+        """A theme saved with control characters, DEL among them, reads back."""
+        path = self.root / "settings.toml"
+        save_autostart_setting(["notepad"], path)
+        name = "/themes/a\x7fb\x1b\x00 .json"
+        save_theme_setting(name, path)
+        self.assertEqual(read_theme_setting(path), name)
+        self.assertEqual(read_autostart(path), ["notepad"])
 
 
 class VenvTests(Folder):

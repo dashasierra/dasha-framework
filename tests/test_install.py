@@ -157,7 +157,7 @@ class InstallTests(Home):
         """``--create-venv`` needs a Python."""
         with (
             mock.patch.object(sys, "frozen", True, create=True),
-            mock.patch("shutil.which", return_value=None),
+            mock.patch("dasha.install.which", return_value=None),
         ):
             code, _, err = self.command(
                 "install-app", str(self.script), "--create-venv"
@@ -246,7 +246,7 @@ class BasePythonTests(unittest.TestCase):
         with (
             mock.patch.object(sys, "frozen", True, create=True),
             mock.patch(
-                "shutil.which",
+                "dasha.install.which",
                 side_effect=lambda name: sys.executable if name == "python" else None,
             ),
         ):
@@ -256,7 +256,7 @@ class BasePythonTests(unittest.TestCase):
         """A build with no Python on PATH says to give one."""
         with (
             mock.patch.object(sys, "frozen", True, create=True),
-            mock.patch("shutil.which", return_value=None),
+            mock.patch("dasha.install.which", return_value=None),
         ):
             self.assertIn("--python", install.base_python())
 
@@ -277,7 +277,8 @@ class BasePythonTests(unittest.TestCase):
         with (
             mock.patch.object(sys, "frozen", True, create=True),
             mock.patch(
-                "shutil.which", side_effect=lambda name: "py" if name == "py" else None
+                "dasha.install.which",
+                side_effect=lambda name: "py" if name == "py" else None,
             ),
             mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)),
         ):
