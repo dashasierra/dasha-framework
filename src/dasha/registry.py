@@ -204,8 +204,9 @@ def load_manifests(folder: Path = MANIFEST_FOLDER) -> tuple[list[AppEntry], list
 
 
 def _toml_string(text: str) -> str:
-    # A JSON string is a TOML basic string, escapes and all.
-    return json.dumps(text, ensure_ascii=False)
+    # A JSON string is a TOML basic string, escapes and all, except that TOML
+    # also forbids DEL: left in, it makes the whole file unreadable.
+    return json.dumps(text, ensure_ascii=False).replace("\x7f", "\\u007f")
 
 
 def manifest_text(entry: AppEntry) -> str:
