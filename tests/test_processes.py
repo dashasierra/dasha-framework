@@ -5,6 +5,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -26,6 +27,57 @@ def fake_process(*, running: bool = True, hangs: bool = False) -> mock.Mock:
     if hangs:
         process.wait.side_effect = subprocess.TimeoutExpired("app", 2)
     return process
+
+
+class WhichTests(unittest.TestCase):
+    """Programs are found where PATH says, never only in this folder."""
+
+    def setUp(self) -> None:
+        on_path = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        here = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(on_path.cleanup)
+        self.addCleanup(here.cleanup)
+        self.on_path, self.here = Path(on_path.name), Path(here.name)
+        for folder in (self.on_path, self.here):
+            program = folder / ("dashatest.bat" if os.name == "nt" else "dashatest")
+            program.write_text("echo\n", encoding="ascii")
+            program.chmod(0o755)
+        working = os.getcwd()
+        os.chdir(self.here)
+        self.addCleanup(os.chdir, working)
+        # Windows' default: this setting, when made, stops the looking here.
+        patched = mock.patch.dict(
+            os.environ, {"NoDefaultCurrentDirectoryInExePath": ""}
+        )
+        patched.start()
+        self.addCleanup(patched.stop)
+        del os.environ["NoDefaultCurrentDirectoryInExePath"]
+
+    def test_on_path(self) -> None:
+        """The one on PATH, not the one here."""
+        found = processes.which("dashatest", path=str(self.on_path))
+        assert found is not None
+        self.assertEqual(Path(found).parent.resolve(), self.on_path.resolve())
+
+    def test_only_here(self) -> None:
+        """One only in this folder is not found."""
+        empty = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(empty.cleanup)
+        self.assertIsNone(processes.which("dashatest", path=empty.name))
+
+    def test_a_path_is_taken_as_it_is(self) -> None:
+        """A path to the program is found, here or anywhere."""
+        found = processes.which(os.path.join(".", "dashatest"))
+        assert found is not None
+        self.assertEqual(Path(found).resolve().parent, self.here.resolve())
+
+    def test_path_from_the_environment(self) -> None:
+        """PATH is read when no path is given, quoted folders and all."""
+        folder = f'"{self.on_path}"' if os.name == "nt" else str(self.on_path)
+        with mock.patch.dict(os.environ, {"PATH": folder}):
+            found = processes.which("dashatest")
+        assert found is not None
+        self.assertEqual(Path(found).parent.resolve(), self.on_path.resolve())
 
 
 class StartTests(unittest.TestCase):

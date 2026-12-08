@@ -1,8 +1,10 @@
 """Tests for Markdown's less common corners."""
 
+import time
 import unittest
 
 from dasha.markdown import (
+    CODE,
     EMPHASIS,
     LINK,
     TEXT,
@@ -55,6 +57,24 @@ class InlineEdgeTests(unittest.TestCase):
         """An image with no closing bracket, or no target, is only text."""
         self.assertEqual(kinds_of("![a"), [("![a", TEXT)])
         self.assertEqual(kinds_of("![a] b"), [("![a] b", TEXT)])
+
+    def test_code_closes_at_a_run_of_its_own_length(self) -> None:
+        """A shorter or longer run of backticks does not close code."""
+        self.assertEqual(kinds_of("``a`b```c``d"), [("a`b```c", CODE), ("d", TEXT)])
+        self.assertEqual(kinds_of("x ```a``"), [("x `", TEXT), ("a", CODE)])
+        self.assertEqual(kinds_of("x \\```a``"), [("x `", TEXT), ("a", CODE)])
+
+    def test_long_runs_of_marks_take_no_time(self) -> None:
+        """Long runs of marks are read once, not once for each mark."""
+        for text in (
+            "*" * 100_000 + "x" + "*" * 100_000,
+            "_" * 200_000 + "x",
+            "x " + "`" * 200_000,
+            "x " + "`" * 100_000 + "y`" * 100_000,
+        ):
+            started = time.monotonic()
+            parse(text)
+            self.assertLess(time.monotonic() - started, 5, text[:10])
 
 
 class BlockEdgeTests(unittest.TestCase):

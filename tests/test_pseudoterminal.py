@@ -1,11 +1,14 @@
 """Tests for pseudo-terminals with real programs."""
 
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 import dasha
 from dasha.pseudoterminal import PseudoTerminal, open_pty
@@ -138,6 +141,43 @@ class PseudoTerminalTests(unittest.TestCase):
         self.assertEqual(session.exits, 1)
         session.pty.write(b"dropped")  # once ended, input goes nowhere
         session.pty.close()  # and closing again does nothing
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows looks in this folder")
+    def test_a_program_planted_in_this_folder_is_not_run(self) -> None:
+        """The program found on PATH runs, not one in the working folder."""
+        on_path = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        here = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(on_path.cleanup)
+        self.addCleanup(here.cleanup)
+        with open(
+            os.path.join(on_path.name, "dashatest.bat"), "w", encoding="ascii"
+        ) as script:
+            script.write("@echo from path %1\r\n")
+        system = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
+        shutil.copy(
+            os.path.join(system, "hostname.exe"),
+            os.path.join(here.name, "dashatest.exe"),
+        )
+        environment = dict(os.environ)
+        environment["PATH"] = on_path.name + os.pathsep + environment["PATH"]
+        pty = open_pty()
+        output = bytearray()
+        pty.on_output = output.extend
+        self.addCleanup(pty.close)
+        working = os.getcwd()
+        os.chdir(here.name)
+        # Windows' default: this setting, when made, stops the looking here.
+        default = {"NoDefaultCurrentDirectoryInExePath": ""}
+        try:
+            with mock.patch.dict(os.environ, default):
+                del os.environ["NoDefaultCurrentDirectoryInExePath"]
+                pty.start(["dashatest", "ok"], env=environment)
+        finally:
+            os.chdir(working)
+        self.assertTrue(pty.wait(PATIENCE))
+        screen = Screen(columns=80, lines=24)
+        screen.feed_bytes(bytes(output))
+        self.assertIn("from path ok", screen.text(screen.rows))
 
     def test_missing_program(self) -> None:
         """A program that is not there cannot be started."""
