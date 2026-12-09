@@ -400,7 +400,7 @@ class MenuTests(unittest.TestCase):
     """Groups in the Applications menu, and Run...."""
 
     def test_groups(self) -> None:
-        """Grouped entries are listed in submenus, after the rest."""
+        """Grouped entries are listed in submenus, among the rest by name."""
         manager = PresentationManager()
         manager.register(
             [
@@ -409,13 +409,16 @@ class MenuTests(unittest.TestCase):
                 AppEntry("a", "Alpha", "a:A"),
                 AppEntry("c", "Chess", "c.py", group="Games"),
                 AppEntry("x", "Calc", "x:X", group="Tools"),
+                AppEntry("z", "zebra", "z:Z"),
+                AppEntry("h", "Hex", "h:H"),
             ]
         )
-        submenu = manager.system_menu.items[1].submenu
-        assert submenu is not None
-        labels = [item.label for item in submenu.items]
-        self.assertEqual(labels, ["&Alpha", "&Beta", "", "&Games", "&Tools"])
-        games = submenu.items[3].submenu
+        menu = manager.applications_menu
+        labels = [item.label for item in menu.items]
+        self.assertEqual(
+            labels, ["&Alpha", "&Beta", "&Games", "&Hex", "&Tools", "&zebra"]
+        )
+        games = menu.items[2].submenu
         assert games is not None
         self.assertEqual([item.label for item in games.items], ["&Chess", "&Snake"])
 

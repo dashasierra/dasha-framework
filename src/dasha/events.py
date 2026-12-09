@@ -59,6 +59,14 @@ _SIMPLE = {
     "\x7f": "backspace",
     "\x08": "backspace",
     ESC: "escape",
+    # The other control codes, named as they are typed. Many terminals send
+    # NUL for Ctrl+Space, Ctrl+2 and Ctrl+` (or Ctrl+~), and RS for Ctrl+6
+    # and Ctrl+^ (or Ctrl+~).
+    "\x00": "ctrl+@",
+    "\x1c": "ctrl+\\",
+    "\x1d": "ctrl+]",
+    "\x1e": "ctrl+^",
+    "\x1f": "ctrl+_",
 }
 
 # Final character of CSI / SS3 sequences without a number.
@@ -108,7 +116,7 @@ MODIFIERS = tuple(label for label, _ in _MODIFIER_BITS)
 """Modifier prefixes, in the order they appear in key names."""
 
 NAMED_KEYS = frozenset(
-    set(_SIMPLE.values())
+    {name for name in _SIMPLE.values() if "+" not in name}
     | {name for name in _LETTER_KEYS.values() if "+" not in name}
     | set(_TILDE_KEYS.values())
     | {"space"}

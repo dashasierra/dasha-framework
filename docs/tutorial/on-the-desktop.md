@@ -8,9 +8,9 @@ lists them in its Applications menu. To add Notepad to it, install it:
 dasha install-app notepad.py
 ```
 
-Then start the desktop, and choose Notepad from Applications in the system
-menu (`≡`), or name it to start it there straight away (`dasha-desktop
-notepad`):
+Then start the desktop, click `Dasha Desktop` at the left of the status bar
+(or press Ctrl+~), and choose Notepad from the Applications menu that pops
+up, or name it to start it there straight away (`dasha-desktop notepad`):
 
 ```bash
 dasha desktop

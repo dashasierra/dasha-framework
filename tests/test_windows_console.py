@@ -15,8 +15,10 @@ if sys.platform == "win32":
         SMALL_RECT,
     )
     from dasha.terminal._windows import (
+        CTRL_PRESSED,
         INPUT_RECORD,
         KEY_EVENT,
+        VK_OEM_3,
         VK_SPACE,
         WINDOW_BUFFER_SIZE_EVENT,
         WindowsConsole,
@@ -104,6 +106,21 @@ if sys.platform == "win32":
             text, _ = records_to_text(array, 3)
             self.assertEqual(text, " " + ansi.SPACE_RELEASED)
             self.assertTrue(WindowsConsole.can_report_key_releases)
+
+        def test_ctrl_tilde_types_nul(self) -> None:
+            """Ctrl+~ (and Ctrl+Space, Ctrl+2) type NUL, as in other terminals."""
+            records = make_records(
+                (KEY_EVENT, "\0", True),
+                (KEY_EVENT, "\0", True),
+                (KEY_EVENT, "\0", True),
+            )
+            records[0].Event.KeyEvent.wVirtualKeyCode = VK_OEM_3
+            records[0].Event.KeyEvent.dwControlKeyState = CTRL_PRESSED
+            records[1].Event.KeyEvent.wVirtualKeyCode = VK_OEM_3  # no Ctrl
+            records[2].Event.KeyEvent.wVirtualKeyCode = 0x11  # Ctrl on its own
+            records[2].Event.KeyEvent.dwControlKeyState = CTRL_PRESSED
+            array = (INPUT_RECORD * 3)(*records)
+            self.assertEqual(records_to_text(array, 3), ("\0", False))
 
     def buffer(
         columns: int, lines: int, window: tuple[int, int, int, int]

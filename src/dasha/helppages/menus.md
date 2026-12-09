@@ -18,7 +18,6 @@ The system menu is the one at the far left, which is there whichever application
 | Item | What it does |
 |---|---|
 | About | Says which version of Dasha Desktop this is |
-| Applications | Starts one of the [installed applications](applications.md) |
 | Run... | [Runs a program](running.md) that is not installed |
 | Help | Opens this help |
 | Settings... | Changes [the settings](settings.md) |
@@ -27,7 +26,7 @@ The system menu is the one at the far left, which is there whichever application
 | Command prompt | Leaves for a command prompt: type `exit` to come back |
 | Shutdown | Shuts Dasha Desktop down, closing every application |
 
-It also lists the [running applications](applications.md) and any minimised windows, to go back to them.
+It also lists any minimised windows, to go back to them. The [applications](applications.md), to start one or switch to one, pop up from the name at the left of the status bar.
 
 ## Context menus
 

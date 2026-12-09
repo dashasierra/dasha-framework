@@ -48,18 +48,14 @@ class CommandLineTests(unittest.TestCase):
 
         :param manager: The desktop.
         """
-        submenu = manager.system_menu.items[1].submenu
-        assert submenu is not None
-        return [item.label for item in submenu.items]
+        return [item.label for item in manager.applications_menu.items]
 
     def test_nothing_comes_with_dasha(self) -> None:
         """Nothing comes installed."""
         manager = _desktop(None, [], processes=False)
         self.assertEqual(manager.windows, ())
-        submenu = manager.system_menu.items[1].submenu
-        assert submenu is not None
         self.assertEqual(self.offered(manager), ["(None installed)"])
-        self.assertFalse(submenu.items[0].is_available)
+        self.assertFalse(manager.applications_menu.items[0].is_available)
 
     def test_installed_apps_offered(self) -> None:
         """Every installed application is in the menu."""

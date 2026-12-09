@@ -2,7 +2,6 @@
 
 # pylint: disable=too-many-lines
 
-import json
 import os
 import queue
 import re
@@ -968,7 +967,7 @@ class AppServer:  # pylint: disable=too-many-instance-attributes
             size=[columns, lines],
             theme=theme.theme_to_json(theme.current_theme(), version=agreed),
             theme_name=self.manager.theme_name,
-            shortcuts=json.loads(self.manager.shortcuts.to_json()),
+            shortcuts=self.manager.shortcuts.shared,
             key_releases=Widget.key_releases,
         )
 

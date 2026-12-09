@@ -4,11 +4,11 @@ Each application runs in its own process, so one that goes wrong does not take t
 
 ## Starting an application
 
-Choose one from **Applications** in the [system menu](menus.md#the-system-menu), or use [Run...](running.md) for a script that is not installed.
+Click the name at the left of the status bar (**Dasha Desktop**, or the active application's name), or press **Ctrl+~**, and choose one from the menu that pops up. Applications in a group are in a submenu named after it. To run a script that is not installed, use [Run...](running.md) in the [system menu](menus.md#the-system-menu).
 
 ## Switching between applications
 
-The running applications are listed at the top of the system menu, with the active one marked. Choosing another switches to it. The menu bar always shows the active application's menus.
+Right-click the name at the left of the status bar, or press **Alt+~**, to pop up the running applications, with the active one marked. Choosing another switches to it. The menu bar always shows the active application's menus.
 
 ## Installing an application
 

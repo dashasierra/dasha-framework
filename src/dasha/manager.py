@@ -120,10 +120,6 @@ class _RestoreItem(MenuItem):  # pylint: disable=too-few-public-methods
     """A menu item restoring a minimised window."""
 
 
-class _AppItem(MenuItem):  # pylint: disable=too-few-public-methods
-    """A system menu item switching application."""
-
-
 @dataclass
 class _Drag:
     """A mouse drag in progress."""
@@ -227,11 +223,10 @@ class PresentationManager:
         """Runs applications in processes of their own, once one is started."""
         self.registry: dict[str, AppEntry] = {}
         """Applications offered, by id."""
-        self._applications_item = MenuItem(
-            "A&pplications",
-            submenu=Menu("Applications", []),
-            status="Starts an application",
-        )
+        self.applications_menu = Menu("Applications", [])
+        """The installed applications: the status bar's name pops it up."""
+        # The menu popped up from the status bar's name, while it is up.
+        self._status_menu: Menu | None = None
         self._run_item = MenuItem(
             "&Run...",
             self.run_dialog,
@@ -321,11 +316,8 @@ class PresentationManager:
         for application in list(self._applications):
             application.shortcuts_changed()
         if self.server is not None:
-            bindings = {
-                action: list(keys) for action, keys in shortcuts.bindings.items()
-            }
             for host in self.server.hosts:
-                host.send("shortcuts", shortcuts=bindings)
+                host.send("shortcuts", shortcuts=shortcuts.shared)
 
     colour_depth: str = "auto"
     """How colours are drawn."""
@@ -566,6 +558,31 @@ class PresentationManager:
         if self.shortcuts.matches("command_prompt", event):
             self.command_prompt()
             return True
+        return self._notice_status_menu_keys(event, dialog)
+
+    def _notice_status_menu_keys(self, key: str, dialog: Dialog | None) -> bool:
+        """Pop up, or close, a status bar menu; return whether used.
+
+        :param key: The key.
+        :param dialog: The waiting dialog, if any.
+        """
+        for action, show in (
+            ("applications_menu", self.show_applications_menu),
+            ("running_applications", self.show_running_menu),
+        ):
+            if not self.show_system_menu or not self.shortcuts.matches(action, key):
+                continue
+            if (
+                isinstance(dialog, MenuPopup)
+                and not dialog.submenu
+                and dialog.menu is self._status_menu
+            ):
+                dialog.cancel()  # the key closes it again
+                return True
+            if dialog is not None or any(window.modal for window in self._windows):
+                return False  # it goes to the dialog
+            show()
+            return True
         return False
 
     def _paint_mouse(self, canvas: Canvas) -> None:
@@ -676,18 +693,18 @@ class PresentationManager:
         def by_name(entry: AppEntry) -> str:
             return entry.name.lower()
 
+        def by_label(item: MenuItem) -> str:
+            return item.label.lower()
+
+        # Applications and groups together, in one alphabetical list.
         entries = sorted(self.registry.values(), key=by_name)
         items = [item(entry) for entry in entries if not entry.group]
-        groups = sorted(
-            {entry.group for entry in entries if entry.group}, key=str.lower
-        )
-        if groups and items:
-            items.append(separator())
-        for group in groups:
+        for group in {entry.group for entry in entries if entry.group}:
             members = [item(entry) for entry in entries if entry.group == group]
             items.append(
                 MenuItem(f"&{group}", submenu=Menu(group, members), status=group)
             )
+        items.sort(key=by_label)
         if not items:  # greyed out, saying how to get some
             items = [
                 MenuItem(
@@ -695,13 +712,11 @@ class PresentationManager:
                     status="dasha install-app installs an application",
                 )
             ]
-        submenu = self._applications_item.submenu
-        assert submenu is not None
-        submenu.items = items
+        self.applications_menu.items = items
         menu = self.system_menu.items
-        if self._applications_item not in menu:
+        if self._run_item not in menu:
             about = next(i for i, entry in enumerate(menu) if entry.label == "&About")
-            menu[about + 1 : about + 1] = [self._applications_item, self._run_item]
+            menu.insert(about + 1, self._run_item)
 
     def unregister(self, app_id: str) -> None:
         """Remove an application from the Applications menu.
@@ -1128,7 +1143,6 @@ class PresentationManager:
         """The menus on the bar."""
         system = [self.system_menu] if self.show_system_menu else []
         if self.show_system_menu:
-            self._list_applications()
             self._label_animations()
         front = self._windows[-1] if self._windows else None
         if (
@@ -1170,12 +1184,17 @@ class PresentationManager:
         return application.name + (f" ({number})" if number > 1 else "")
 
     @property
-    def status_owner(self) -> str:
-        """Names shown on the status bar's left."""
+    def _status_name(self) -> str:
+        """The active application's name, as the status bar shows it."""
         application = self._active_app
-        label = (
+        return (
             self.application_label(application) if application else self.no_application
         )
+
+    @property
+    def status_owner(self) -> str:
+        """Names shown on the status bar's left."""
+        label = self._status_name
         names: list[str] = []
         for window in self.waiting:
             owner = self.owner_of(window)
@@ -1206,25 +1225,63 @@ class PresentationManager:
         """Give the menu bar the menus to show, and which are inert."""
         self.menu_bar.set_menus(self.bar_menus(), self.inert_menus())
 
-    def _list_applications(self) -> None:
-        """List running applications in the system menu."""
-        items = self.system_menu.items
-        items[:] = [item for item in items if not isinstance(item, _AppItem)]
-        listed: list[MenuItem] = []
+    def running_menu(self) -> Menu:
+        """A menu of the running applications, to switch between."""
+        items: list[MenuItem] = []
         for number, application in enumerate(self._applications, start=1):
             name = self.application_label(application)
             mark = "\N{SQUARE ROOT} " if application is self._active_app else "  "
             shown = name.replace("&", "&&")
-            listed.append(
-                _AppItem(
+            items.append(
+                MenuItem(
                     f"{mark}&{number} {shown}" if number < 10 else f"{mark}{shown}",
                     partial(self.switch_to, application),
                     status=f"Switches to {name}",
                 )
             )
-        if listed:
-            listed.append(_AppItem("", is_separator=True))
-        items[0:0] = listed
+        if not items:  # greyed out
+            items = [MenuItem("(None running)", status="No application is running")]
+        return Menu("Running applications", items)
+
+    def show_applications_menu(self) -> None:
+        """Pop up the installed applications above the status bar."""
+        self._pop_up_status_menu(self.applications_menu)
+
+    def show_running_menu(self) -> None:
+        """Pop up the running applications above the status bar."""
+        self._pop_up_status_menu(self.running_menu())
+
+    def _pop_up_status_menu(self, menu: Menu) -> bool:
+        """Pop up a menu from the status bar's name; return whether it could.
+
+        :param menu: The menu.
+        """
+        if not self.show_system_menu or any(window.modal for window in self._windows):
+            return False
+        self._status_menu = menu
+        try:
+            self.context_menu(menu, self.workspace.bottom - 1, 0)
+        finally:
+            self._status_menu = None
+        return True
+
+    def _press_status_name(self, event: MouseEvent) -> bool:
+        """Pop up a menu for a click on the status bar's name; return whether.
+
+        :param event: The mouse event.
+        """
+        if event.action != "press" or event.button not in ("left", "right"):
+            return False
+        # The name, and the space either side of it.
+        on_name = 0 <= event.column <= len(self._status_name) + 1
+        on_bar = event.row == self._size[1] - 1
+        if not self.show_system_menu or not on_bar or not on_name:
+            return False
+        if event.button == "left":
+            self.show_applications_menu()
+        else:
+            self.show_running_menu()
+        return True
 
     def _list_minimised(self, menu: Menu) -> None:
         """List minimised windows in a Window menu.
@@ -1369,6 +1426,8 @@ class PresentationManager:
             pass  # it closed a drop-down list of an application's
         elif (key := self.hint_key_at(event)) is not None:
             self.handle_event(key)  # as though it were pressed
+        elif self._press_status_name(event):
+            pass  # popped up a menu of applications
         elif self._is_system_menu_double_click(event):
             # As with a window's control menu: double-clicking the
             # system menu asks to leave, like choosing its Exit item.
