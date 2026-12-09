@@ -94,6 +94,17 @@ Settings..., which takes every key, so that they too can be added. The
 system menu shows the first key bound to `command_prompt` beside Command
 prompt.
 
+`applications_menu` (Ctrl+~) and `running_applications` (Alt+~) pop up the
+menus that a click and a right-click on the status bar's name pop up, and
+pressed again close them. They work on the desktop wherever the focus is,
+except while a dialog is waiting, when the key goes to the dialog. An
+application running on its own has neither menu, so there the keys go to
+the application. Few terminals send Ctrl+~ as a key of its own, so
+`applications_menu` also has the keys most of them send for it instead:
+`ctrl+@` (the same as Ctrl+Space, Ctrl+2 and `` Ctrl+` `` in most
+terminals) and `ctrl+^` (the same as Ctrl+6). Remove them if a program
+needs those keys.
+
 A focused text box receives keys before its window does, so where its
 `text_*` keys share a key with the `scroll_*` actions, the text box wins.
 Keys bound to `next_widget`, `previous_widget` and `dialog_cancel` always
@@ -118,6 +129,7 @@ key test.
 | Characters | `a`, `Q`, `1`, `?` |
 | Named keys | `tab`, `enter`, `escape`, `backspace`, `insert`, `delete`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`, `right`, `f1`–`f12` |
 | With modifiers | `shift+tab`, `ctrl+o`, `alt+x`, `ctrl+right`, `shift+f6`, `alt+space` |
+| Other control codes | `ctrl+@` (NUL), `ctrl+\`, `ctrl+]`, `ctrl+^`, `ctrl+_` |
 
 - **Modifiers** (`shift`, `alt`, `ctrl`) can be written in any order and
   case: `Ctrl+Alt+X` and `alt+ctrl+x` are the same key.

@@ -89,9 +89,11 @@ called each time the menu is shown or the item is chosen.)
   that window does not allow it, or if there is no window), followed by a
   list of all the application's windows, with minimised ones marked, to
   bring forward or restore.
-- **The system menu** lists the running applications at the top, to switch
-  between them, with the active one marked (`√ 1 Notepad`, `2 Demo` and so
-  on; a second Notepad is listed as `Notepad (2)`).
+- **The running applications** pop up in a menu, to switch between them,
+  when the user right-clicks the name at the left of the status bar or
+  presses Alt+~ (`manager.show_running_menu()`). The active one is marked
+  (`√ 1 Notepad`, `2 Demo` and so on; a second Notepad is listed as
+  `Notepad (2)`).
 - **Windows without an application.** A window that belongs to no
   application (because it was added directly to the manager) shows its own
   `menus` while it is in front. A dialog, which has no menus, leaves the
@@ -118,8 +120,10 @@ called each time the menu is shown or the item is chosen.)
   `manager.launch(application=Hello)` (given a class or an instance) starts
   it in the current process and returns it.
   `manager.register(applications=Hello)` (or a dict mapping names to classes)
-  lists it in the system menu's Applications submenu, which appears once
-  something has been registered. `manager.applications` lists the running
+  lists it in the Applications menu (`manager.applications_menu`), which
+  pops up when the user clicks the name at the left of the status bar or
+  presses Ctrl+~ (`manager.show_applications_menu()`). Run... appears in
+  the system menu once something has been registered. `manager.applications` lists the running
   applications, and `manager.application_of(window)` (or
   `window.application`) returns the application a window belongs to.
 - **Its windows.** `open(window)` shows a window and records it in
@@ -154,7 +158,7 @@ Cancel.
 framework and the desktop. `dasha desktop` starts an empty desktop that offers
 the installed applications (see
 [Installing applications](#installing-applications-dasharegistry-dashainstall)),
-and when there are none, its Applications submenu shows "(None installed)",
+and when there are none, its Applications menu shows "(None installed)",
 greyed out. Three example applications, kept in the
 [`apps/` folder](https://github.com/dashasierra/dasha-framework/tree/HEAD/apps)
 of Dasha Framework's repository rather than in the package, show how a
@@ -260,8 +264,9 @@ system menu and no `autostart`, the exit key asks to close them
 one fails to start, so that Dasha Framework ends at once, the reason is printed
 on the terminal once the screen has been given back.
 
-The Applications menu lists the installed applications by name, followed
-by those with a `group`, in a submenu named after the group. **Run...** in
+The Applications menu lists the installed applications and their groups
+together, in alphabetical order; a `group` is a submenu named after it,
+listing its applications in alphabetical order too. **Run...** in
 the system menu starts a script or a `module:Class` once, without
 installing it. Usually, naming the script (by typing it, or with
 Browse...) is all it takes:
@@ -1284,8 +1289,7 @@ application running on its own (`Application.run`, or `dasha APP`) has
 no system menu. The active application's menus and its Window menu come
 next, so the bar changes as the user moves between applications' windows.
 
-The system menu holds the running applications to switch between, then
-About, Applications (to start one), Run... (to run a script once),
+The system menu holds About, Run... (to run a script once),
 Settings... (see [Settings](#settings-dashasettings)), Themes, Animations
 (see [Animations](#animations)), Command prompt and, after a separator,
 Shutdown; on the desktop, Help comes just before Settings.... Minimised
@@ -1410,6 +1414,14 @@ a divider (`Notepad │ `; a second Notepad is shown as `Notepad (2)`), or
 own (`dasha notepad`, or `Application.run`) shows no name and no divider
 until it is active, not even while it loads. When space is short, the
 status text gives way to the name, as it does to the key hints.
+
+On the desktop, the name is how applications are started and switched
+between. Clicking it pops up the Applications menu, the installed
+applications, just above the status bar; right-clicking it pops up the
+running applications. Ctrl+~ and Alt+~ (the `applications_menu` and
+`running_applications` shortcuts) do the same from the keyboard, and
+pressed again close the menu. Neither opens while a dialog is waiting, and
+an application running on its own has neither.
 
 **Nothing on screen names Dasha Framework for an application running on its own**
 (`PresentationManager.stand_alone`), so that it can be given to people who
