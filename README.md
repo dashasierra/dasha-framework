@@ -108,8 +108,9 @@ dasha-desktop
 ```
 
 Run on its own, `dasha` only shows its usage: it needs `desktop`, or an
-application to run. The desktop starts empty. The Applications submenu of the
-system menu (`≡`) lists the installed applications. None come with the
+application to run. The desktop starts empty. Clicking `Dasha Desktop` at the
+left of the status bar (or pressing Ctrl+~) pops up the Applications menu,
+which lists the installed applications. None come with the
 package, but the repository's `apps/` folder has three to try: Notepad, a
 Demo of the widgets, and Terminal, which runs your shell in a window (see [apps/README.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/README.md)).
 Install them with:
