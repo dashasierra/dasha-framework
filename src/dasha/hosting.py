@@ -113,7 +113,7 @@ class AppHost:  # pylint: disable=too-many-instance-attributes
     :param guessed_name: Whether the name was made up.
     """
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         server: "AppServer",
         target: str,
@@ -713,7 +713,7 @@ class AppHost:  # pylint: disable=too-many-instance-attributes
         return one_line(logs.last_line(self.log_path))
 
 
-class AppServer:  # pylint: disable=too-many-instance-attributes
+class AppServer:
     """Starts applications and relays their messages.
 
     :param manager: The presentation manager.

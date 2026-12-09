@@ -30,7 +30,7 @@ class TreeNode:
     :param load: Returns the children on first expansion, if given.
     """
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         label: str,
         children: Iterable["TreeNode"] = (),
@@ -93,7 +93,7 @@ class TreeNode:
         return f"TreeNode({self.label!r})"
 
 
-class TreeView(ListBox):  # pylint: disable=too-many-instance-attributes
+class TreeView(ListBox):
     """An expandable outline of items.
 
     :param roots: Top-level items.

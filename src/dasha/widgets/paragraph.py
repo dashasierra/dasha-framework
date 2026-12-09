@@ -69,7 +69,7 @@ def wrap(text: str, width: int) -> list[list[str]]:
     ]
 
 
-class Paragraph(Widget):  # pylint: disable=too-many-instance-attributes
+class Paragraph(Widget):
     """Static wrapped text that can scroll.
 
     :param text: The text.
@@ -87,7 +87,7 @@ class Paragraph(Widget):  # pylint: disable=too-many-instance-attributes
     wheel_rows = 3
     """How many lines one notch of the mouse wheel scrolls."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         text: str,
         row: int,

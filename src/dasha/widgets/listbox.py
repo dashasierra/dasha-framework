@@ -11,7 +11,7 @@ from dasha.widgets.base import Widget
 from dasha.widgets.scrollbar import ScrollBar
 
 
-class ListBox(Widget):  # pylint: disable=too-many-instance-attributes
+class ListBox(Widget):
     """A list of items to choose from.
 
     :param items: The items.

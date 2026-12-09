@@ -12,7 +12,7 @@ assert sys.platform == "win32"  # lets mypy skip this module on other platforms
 _CELLS_PER_CHUNK = 8000
 
 
-class COORD(ctypes.Structure):  # pylint: disable=invalid-name
+class COORD(ctypes.Structure):
     """A column (X) and row (Y)."""
 
     _fields_ = [("X", wintypes.SHORT), ("Y", wintypes.SHORT)]

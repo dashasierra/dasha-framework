@@ -50,7 +50,7 @@ class ManifestError(ValueError):
 
 
 @dataclass(frozen=True)
-class AppEntry:  # pylint: disable=too-many-instance-attributes
+class AppEntry:
     """An application that the desktop can start."""
 
     id: str

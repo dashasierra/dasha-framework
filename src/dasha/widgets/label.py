@@ -37,7 +37,7 @@ def focus_style(body: Style, focused: bool) -> Style:
     )
 
 
-def paint_mnemonic_label(  # pylint: disable=too-many-arguments
+def paint_mnemonic_label(
     canvas: Canvas,
     origin: Rect,
     at: tuple[int, int],

@@ -97,7 +97,7 @@ def find_venv(script: Path) -> Path | None:
     return None
 
 
-class RunDialog(Dialog):  # pylint: disable=too-many-instance-attributes
+class RunDialog(Dialog):
     """Asks what to run.
 
     :param program: Starting program.

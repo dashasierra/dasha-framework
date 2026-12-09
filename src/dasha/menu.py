@@ -161,7 +161,7 @@ class _Level:
     """The highlighted item, or ``None``."""
 
 
-class MenuBar:  # pylint: disable=too-many-public-methods
+class MenuBar:
     """The menu bar and its open menus.
 
     :param shortcuts: Key bindings, or ``None`` for the defaults.

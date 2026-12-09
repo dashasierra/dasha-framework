@@ -8,8 +8,8 @@ from ctypes import wintypes
 assert sys.platform == "win32"  # lets mypy skip this module on other platforms
 
 # After the platform check, so other platforms never import it.
-from dasha.terminal import ansi  # pylint: disable=wrong-import-position
-from dasha.terminal._winbuffer import (  # pylint: disable=wrong-import-position
+from dasha.terminal import ansi
+from dasha.terminal._winbuffer import (
     ScrollBarHider,
     buffer_info,
     window_size,

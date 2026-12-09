@@ -63,7 +63,7 @@ def crashing(window_class: type[Window]) -> Application:
     :param window_class: The window class.
     """
 
-    class Crashing(Application):  # pylint: disable=too-few-public-methods
+    class Crashing(Application):
         """Opens the crashing window."""
 
         name = "Crashing"
@@ -163,7 +163,7 @@ class CrashRestoreTests(unittest.TestCase):
     def test_a_crash_while_starting(self) -> None:
         """A crash in ``start`` comes before the terminal is touched."""
 
-        class StartCrash(Application):  # pylint: disable=too-few-public-methods
+        class StartCrash(Application):
             """Crashes as it starts."""
 
             def start(self) -> None:

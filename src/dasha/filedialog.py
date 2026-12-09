@@ -40,7 +40,7 @@ def _size_text(size: int) -> str:
     return f"{size:,} byte" + ("" if size == 1 else "s")
 
 
-class FileDialog(Dialog):  # pylint: disable=too-many-instance-attributes
+class FileDialog(Dialog):
     """A dialog for choosing a file.
 
     :param title: Title text.
@@ -56,7 +56,7 @@ class FileDialog(Dialog):  # pylint: disable=too-many-instance-attributes
     show_drives: bool = os.name == "nt"
     """Whether the dialog has a Drive box (which it does on Windows)."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         title: str,
         *,

@@ -18,7 +18,7 @@ from dasha.style import (
 from dasha.widgets.base import Widget
 
 
-class Cluster(Widget):  # pylint: disable=too-many-instance-attributes
+class Cluster(Widget):
     """A group of options: check boxes or radio buttons.
 
     :param labels: Option labels; ``&`` marks mnemonics.
@@ -44,7 +44,7 @@ class Cluster(Widget):  # pylint: disable=too-many-instance-attributes
     marks: tuple[str, str] = ("[ ]", "[X]")
     """How an option looks when unmarked and when marked."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         labels: Sequence[str],
         row: int,
@@ -246,7 +246,7 @@ class Cluster(Widget):  # pylint: disable=too-many-instance-attributes
             )
         # No terminal cursor: the highlight already shows the current option.
 
-    def _paint_option(  # pylint: disable=too-many-arguments
+    def _paint_option(
         self,
         canvas: Canvas,
         origin: Rect,

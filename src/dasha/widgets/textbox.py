@@ -61,7 +61,7 @@ class TextBox(Widget):
     scroll_delay: float = 0.01
     """Seconds per character when drag-scrolling."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         row: int,
         column: int,

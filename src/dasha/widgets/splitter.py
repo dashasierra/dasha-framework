@@ -44,7 +44,7 @@ class SplitPane(Container):
         return rect.row - self.splitter.area_shift, rect.column
 
 
-class Splitter(Widget):  # pylint: disable=too-many-instance-attributes
+class Splitter(Widget):
     """Two panes with a draggable divider.
 
     :param row: Row in the window.
@@ -65,7 +65,7 @@ class Splitter(Widget):  # pylint: disable=too-many-instance-attributes
     focused_style: Style = Style(bold=True, reverse=True)
     """The style of the divider while the splitter has the focus."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         row: int,
         column: int,

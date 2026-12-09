@@ -38,7 +38,7 @@ class Collapsible(Container, Widget):
     mnemonic_style: Style = Style(foreground=BRIGHT_YELLOW)
     """Mnemonic letter style."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         label: str,
         row: int,

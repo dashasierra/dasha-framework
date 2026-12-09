@@ -417,9 +417,7 @@ class StandaloneLogTests(unittest.TestCase):
         manager.survive_errors = True
         manager.handle_resize(80, 24)
         with mock.patch.object(manager, "execute"):
-            manager._recover(
-                RuntimeError("boom"), None
-            )  # pylint: disable=protected-access
+            manager._recover(RuntimeError("boom"), None)
         recovery = manager.recovery
         assert recovery is not None and recovery.log_path is not None
         self.assertTrue(recovery.log_path.name.startswith("notepad-"))
