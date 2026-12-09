@@ -6,6 +6,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The applications moved out of the system menu, to the name at the left of the status bar (`Dasha Desktop`, or the active application's). Clicking it, or pressing Ctrl+~ (the new `applications_menu` shortcut), pops up the Applications menu of installed applications, which now lists applications and groups together in alphabetical order. Right-clicking it, or pressing Alt+~ (the new `running_applications` shortcut), pops up the running applications, to switch to one. Run... stays in the system menu. `PresentationManager.applications_menu`, `running_menu`, `show_applications_menu` and `show_running_menu` are new. The two shortcuts are the desktop's alone and are not sent to applications in their own processes (`Shortcuts.shared`, `DESKTOP_ONLY`), so an application with an older Dasha Framework, which would refuse an action it does not know, still starts. Applications now leave out any action from the desktop that they do not know (`Shortcuts.from_desktop`), so a later desktop's new shortcuts cannot stop them either.
+- NUL and the control codes 0x1C to 0x1F are now named as they are typed (`ctrl+@`, `ctrl+\`, `ctrl+]`, `ctrl+^`, `ctrl+_`) rather than passed on as characters, so they can be bound to shortcuts; most terminals send `ctrl+@` or `ctrl+^` for Ctrl+~. On Windows, Ctrl+Space, Ctrl+2 and Ctrl+~ now give `ctrl+@`, as in other terminals, rather than nothing.
+
 ### Fixed
 
 - Pasted text could end a terminal window's bracketed paste early and run as typed. The end marker `ESC[201~` was taken out once only, so `ESC[20ESC[201~1~` left one behind, and whatever followed it in the paste (copied from a file, a help page or another application) ran in the shell without Enter being pressed. Every marker is now taken out however it is nested, in either its 7-bit (`ESC[`) or 8-bit (`CSI`) form, in one pass.
