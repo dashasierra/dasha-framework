@@ -25,6 +25,11 @@ DESKTOP_KEYS = (
 )
 """Actions whose keys the desktop keeps."""
 
+DESKTOP_ONLY = ("applications_menu", "running_applications")
+"""Actions applications never see: they are not sent to them, so that an
+application with an older Dasha Framework, which does not know them, still
+starts."""
+
 DEFAULTS: dict[str, tuple[str, ...]] = {
     "exit": ("ctrl+q",),
     "next_window": ("f6",),
@@ -36,6 +41,16 @@ DEFAULTS: dict[str, tuple[str, ...]] = {
     "resize_window": ("alt+f8",),
     "show_mouse": ("alt+`",),
     "command_prompt": ("alt+f12",),
+    # Terminals send Ctrl+~ in many ways: the last three are what most send.
+    "applications_menu": (
+        "ctrl+~",
+        "shift+ctrl+`",
+        "shift+ctrl+~",
+        "ctrl+`",
+        "ctrl+^",
+        "ctrl+@",
+    ),
+    "running_applications": ("alt+~", "shift+alt+`", "shift+alt+~"),
     "help": ("f1",),
     "help_follow": ("enter",),
     "help_next_link": ("tab",),
@@ -172,6 +187,9 @@ DESCRIPTIONS: dict[str, str] = {
     "resize_window": "Resize the active window with the keyboard",
     "show_mouse": "Show or hide where the mouse is, by inverting the cell under it",
     "command_prompt": "Leave for a command prompt (type exit to come back)",
+    "applications_menu": "Pop up the menu of installed applications, to start one",
+    "running_applications": "Pop up the menu of running applications, to switch "
+    "to one",
     "help": "Show the help for what has the focus, if there is any; in help, "
     "go to the index",
     "help_follow": "In help: follow the highlighted link",
@@ -481,6 +499,14 @@ class Shortcuts:
             raise ShortcutsError(str(error)) from error
         return cls(data or {})
 
+    @classmethod
+    def from_desktop(cls, bindings: Mapping[str, object]) -> "Shortcuts":
+        """The desktop's bindings, leaving out actions not known here.
+
+        :param bindings: Keys by action, as the desktop sends them.
+        """
+        return cls({k: v for k, v in bindings.items() if k in DEFAULTS})
+
     def keys(self, action: str) -> tuple[str, ...]:
         """An action's keys.
 
@@ -508,6 +534,15 @@ class Shortcuts:
     def bindings(self) -> dict[str, tuple[str, ...]]:
         """Every action's keys, as a copy."""
         return dict(self._bindings)
+
+    @property
+    def shared(self) -> dict[str, list[str]]:
+        """The bindings sent to applications: all but ``DESKTOP_ONLY``."""
+        return {
+            action: list(keys)
+            for action, keys in self._bindings.items()
+            if action not in DESKTOP_ONLY
+        }
 
     @property
     def overrides(self) -> dict[str, list[str]]:

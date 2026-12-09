@@ -192,7 +192,9 @@ class ClientManager(PresentationManager):
     """
 
     def __init__(self, connection: Connection, welcome: Message) -> None:
-        super().__init__(shortcuts=Shortcuts(welcome.get("shortcuts") or {}))
+        super().__init__(
+            shortcuts=Shortcuts.from_desktop(welcome.get("shortcuts") or {})
+        )
         self.connection = connection
         self.version: int = welcome.get("version", PROTOCOL_VERSION)
         """The protocol version agreed with the desktop."""
@@ -485,7 +487,9 @@ class ClientManager(PresentationManager):
             "size": self._resized,
             "clipboard": self._clipboard_arrived,
             "theme": self._theme_arrived,
-            "shortcuts": lambda m: self.set_shortcuts(Shortcuts(m["shortcuts"])),
+            "shortcuts": lambda m: self.set_shortcuts(
+                Shortcuts.from_desktop(m["shortcuts"])
+            ),
             "active": lambda m: self._activated(m.get("id")),
             "menu": self._menu_message,
             "menu_open": self._menu_opening,

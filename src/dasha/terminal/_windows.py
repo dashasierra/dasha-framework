@@ -54,6 +54,15 @@ _SetConsoleMode.restype = wintypes.BOOL
 
 VK_SPACE = 0x20
 """The virtual key code of the Space bar."""
+VK_2 = 0x32
+"""The virtual key code of the 2 key."""
+VK_OEM_3 = 0xC0
+"""The virtual key code of the ` and ~ key on a US keyboard."""
+CTRL_PRESSED = 0x0004 | 0x0008
+"""Either Ctrl key, in ``dwControlKeyState``."""
+# Keys that, with Ctrl, type NUL in other terminals (Ctrl+~ among them): the
+# console gives them no character at all.
+_NUL_KEYS = (VK_SPACE, VK_2, VK_OEM_3)
 
 # Input record types (INPUT_RECORD.EventType).
 KEY_EVENT = 0x0001
@@ -162,6 +171,12 @@ def records_to_text(
             key = record.Event.KeyEvent
             if key.bKeyDown and key.UnicodeChar != "\0":
                 units.extend([ord(key.UnicodeChar)] * max(1, key.wRepeatCount))
+            elif (
+                key.bKeyDown
+                and key.dwControlKeyState & CTRL_PRESSED
+                and key.wVirtualKeyCode in _NUL_KEYS
+            ):
+                units.extend([0] * max(1, key.wRepeatCount))
             elif not key.bKeyDown and key.wVirtualKeyCode == VK_SPACE:
                 units.extend(ord(char) for char in ansi.SPACE_RELEASED)
         elif record.EventType == WINDOW_BUFFER_SIZE_EVENT:
