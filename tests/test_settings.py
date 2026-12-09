@@ -483,6 +483,10 @@ class ShortcutsTests(Settings):
         client.handle(message)
         self.assertEqual(client.shortcuts.keys("exit"), ())
         self.assertEqual(client.menu_bar.shortcuts.keys("exit"), ())
+        # Only the desktop's own are kept back, so an older application,
+        # which would refuse them, still takes the rest.
+        self.assertNotIn("applications_menu", message["shortcuts"])
+        self.assertNotIn("running_applications", message["shortcuts"])
 
 
 class CustomColourTests(Settings):

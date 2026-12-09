@@ -399,27 +399,39 @@ class WindowMenuTests(Desktop):
 
 
 class SystemMenuTests(Desktop):
-    """The system menu lists the applications, to switch between them."""
+    """The running applications menu, to switch between them."""
 
     def test_applications_listed_and_switched_to(self) -> None:
         """Running applications, the active one marked."""
         notes = self.manager.launch(Notes)
         self.manager.launch(Hello)
         self.manager.launch(Hello)
-        self.manager.bar_menus()
-        items = self.manager.system_menu.items
+        menu = self.manager.running_menu()
         self.assertEqual(
-            labels(self.manager.system_menu)[:4],
-            ["  &1 Notes", "  &2 Hello", "\N{SQUARE ROOT} &3 Hello (2)", ""],
+            labels(menu),
+            ["  &1 Notes", "  &2 Hello", "\N{SQUARE ROOT} &3 Hello (2)"],
         )
-        action = items[0].action
+        action = menu.items[0].action
         assert action is not None
         action()
         self.assertIs(self.manager.active_application, notes)
-        self.manager.bar_menus()
         self.assertTrue(
-            labels(self.manager.system_menu)[0].startswith("\N{SQUARE ROOT}")
+            labels(self.manager.running_menu())[0].startswith("\N{SQUARE ROOT}")
         )
+
+    def test_not_in_the_system_menu(self) -> None:
+        """The system menu no longer lists them."""
+        self.manager.launch(Notes)
+        self.manager.bar_menus()
+        self.assertFalse(
+            any("Notes" in label for label in labels(self.manager.system_menu))
+        )
+
+    def test_none_running(self) -> None:
+        """With none, one greyed-out item says so."""
+        menu = PresentationManager().running_menu()
+        self.assertEqual(labels(menu), ["(None running)"])
+        self.assertFalse(menu.items[0].is_available)
 
     def test_only_loose_minimised_windows_in_the_system_menu(self) -> None:
         """An application's minimised windows are in its Window menu."""
@@ -434,36 +446,37 @@ class SystemMenuTests(Desktop):
 
 
 class ApplicationsMenuTests(unittest.TestCase):
-    """The system menu's Applications submenu."""
+    """The installed applications menu, popped up from the status bar."""
 
     def test_only_once_registered(self) -> None:
-        """The submenu appears once, after About, in order."""
+        """Run... appears once, after About; the applications, in order."""
         manager = PresentationManager()
         names = [item.label for item in manager.system_menu.items]
-        self.assertNotIn("A&pplications", names)
+        self.assertNotIn("&Run...", names)
         manager.register(Hello)
         manager.register({"Lonely one": Lonely, "a daemon": Daemon})
         items = manager.system_menu.items
         self.assertEqual(
-            [item.label for item in items[:4]],
-            ["&About", "A&pplications", "&Run...", "S&ettings..."],
+            [item.label for item in items[:3]],
+            ["&About", "&Run...", "S&ettings..."],
         )
-        submenu = items[1].submenu
-        assert submenu is not None
         self.assertEqual(
-            [item.label for item in submenu.items],
+            [item.label for item in manager.applications_menu.items],
             ["&a daemon", "&Hello", "&Lonely one"],
         )
-        self.assertEqual(len([i for i in items if i.label == "A&pplications"]), 1)
+        self.assertEqual(len([i for i in items if i.label == "&Run..."]), 1)
+        self.assertFalse(
+            any(item.submenu is manager.applications_menu for item in items)
+        )
 
     def test_choosing_launches(self) -> None:
         """Choosing an item starts that application."""
         manager = PresentationManager()
         manager.handle_resize(80, 24)
         manager.register(Hello)
-        submenu = manager.system_menu.items[1].submenu
-        assert submenu is not None and submenu.items[0].action is not None
-        submenu.items[0].action()
+        item = manager.applications_menu.items[0]
+        assert item.action is not None
+        item.action()
         self.assertIsInstance(manager.applications[0], Hello)
 
 

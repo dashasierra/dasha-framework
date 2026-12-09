@@ -23,6 +23,13 @@ class DecodeTests(unittest.TestCase):
             decode("a\t\r\x7f\x11"), ["a", "tab", "enter", "backspace", "ctrl+q"]
         )
 
+    def test_other_control_codes(self) -> None:
+        """NUL and the codes after ESC are named as typed (Ctrl+~ sends some)."""
+        self.assertEqual(
+            decode("\x00\x1c\x1d\x1e\x1f\x1b\x00"),
+            ["ctrl+@", "ctrl+\\", "ctrl+]", "ctrl+^", "ctrl+_", "alt+ctrl+@"],
+        )
+
     def test_lone_escape(self) -> None:
         """A lone ESC is the Escape key."""
         self.assertEqual(decode("\x1b"), ["escape"])

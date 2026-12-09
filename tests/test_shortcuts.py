@@ -15,6 +15,7 @@ from dasha.manager import PresentationManager
 from dasha.menu import Menu, MenuItem
 from dasha.shortcuts import (
     DEFAULTS,
+    DESKTOP_ONLY,
     Shortcuts,
     ShortcutsError,
     key_from_pretty,
@@ -75,6 +76,21 @@ class ShortcutsTests(unittest.TestCase):
         for action, keys in DEFAULTS.items():
             self.assertEqual(shortcuts.keys(action), keys)
         self.assertEqual(shortcuts.hint("exit"), "Ctrl+Q")
+        self.assertEqual(shortcuts.hint("applications_menu"), "Ctrl+~")
+        self.assertEqual(shortcuts.hint("running_applications"), "Alt+~")
+
+    def test_shared_with_applications(self) -> None:
+        """Applications get every action but the desktop's own."""
+        shared = Shortcuts().shared
+        self.assertEqual(set(shared), set(DEFAULTS) - set(DESKTOP_ONLY))
+        Shortcuts(shared)  # an application of an older version takes them
+
+    def test_from_a_newer_desktop(self) -> None:
+        """Actions not known here are left out, not refused."""
+        shortcuts = Shortcuts.from_desktop(
+            {"exit": ["ctrl+x"], "from_the_future": ["f9"]}
+        )
+        self.assertEqual(shortcuts.keys("exit"), ("ctrl+x",))
 
     def test_overrides_replace_only_named_actions(self) -> None:
         """An override replaces that action's keys and normalises them."""
