@@ -140,7 +140,6 @@ if sys.platform == "win32":
 
         def setUp(self) -> None:
             self.console = WindowsConsole()
-            # pylint: disable-next=protected-access
             waiting = patch.object(self.console, "_wait", return_value=True)
             waiting.start()
             self.addCleanup(waiting.stop)

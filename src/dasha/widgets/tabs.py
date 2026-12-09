@@ -47,7 +47,7 @@ class TabPage(Container):
         return self.home_row + 2, self.tabs.rect.column
 
 
-class Tabs(Widget):  # pylint: disable=too-many-instance-attributes
+class Tabs(Widget):
     """Pages of widgets chosen by a row of tabs.
 
     :param row: Row in the window.
@@ -69,7 +69,7 @@ class Tabs(Widget):  # pylint: disable=too-many-instance-attributes
     disabled_style: Style = Style(foreground=BRIGHT_BLACK)
     """The style of the tabs that cannot be chosen."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         row: int,
         column: int,

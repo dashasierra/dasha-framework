@@ -31,7 +31,7 @@ class _Change(NamedTuple):
     anchor: Position | None
 
 
-# pylint: disable-next=too-many-instance-attributes,too-many-public-methods
+# pylint: disable-next=too-many-instance-attributes
 class TextArea(Widget):
     """An editor for many lines of text.
 
@@ -63,7 +63,7 @@ class TextArea(Widget):
     undo_limit: int | None = 20
     """Most changes Ctrl+Z can undo, or ``None``."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         row: int,
         column: int,
@@ -759,7 +759,7 @@ class TextArea(Widget):
             )
         return left + width
 
-    def _paint_row(  # pylint: disable=too-many-arguments
+    def _paint_row(
         self,
         canvas: Canvas,
         origin: Rect,
@@ -799,7 +799,7 @@ class TextArea(Widget):
                 (low, low + view[1] if last else high),
             )
 
-    def _paint_selected(  # pylint: disable=too-many-arguments,too-many-locals
+    def _paint_selected(
         self,
         canvas: Canvas,
         origin: Rect,

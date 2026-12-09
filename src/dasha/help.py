@@ -272,7 +272,6 @@ class _Place:
     link: int | None = None
 
 
-# pylint: disable-next=too-many-instance-attributes,too-many-public-methods
 class HelpView(Widget):
     """A scrolling help page viewer with history.
 
@@ -309,7 +308,7 @@ class HelpView(Widget):
     disabled_style: Style = Style(foreground=BRIGHT_BLACK, background=CYAN)
     """The parts of the top row that cannot be used now."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         book: HelpBook,
         row: int,
@@ -908,7 +907,7 @@ def help_rect(area: Rect) -> Rect:
     )
 
 
-def open_help(  # pylint: disable=too-many-arguments
+def open_help(
     manager: "PresentationManager",
     book: HelpBook,
     title: str,

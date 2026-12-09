@@ -16,7 +16,7 @@ TRACK = "\N{LIGHT SHADE}"
 """Knob and track characters."""
 
 
-class Switch(Widget):  # pylint: disable=too-many-instance-attributes
+class Switch(Widget):
     """A sliding on/off toggle.
 
     :param label: Label text; ``&`` marks the mnemonic.
@@ -39,7 +39,7 @@ class Switch(Widget):  # pylint: disable=too-many-instance-attributes
 
     track_width = 3
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         label: str,
         row: int,

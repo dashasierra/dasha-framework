@@ -1,9 +1,5 @@
 """Demo: a tour of Dasha Framework's widgets and dialogs."""
 
-# Each example application is meant to be read on its own, so they spell
-# their menus out alike rather than share code.
-# pylint: disable=duplicate-code
-
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -225,7 +221,7 @@ class Demo(Application):
         """File > Files: open another list of files."""
         self.open(window=self.files_window())
 
-    def widgets_window(self) -> Window:  # pylint: disable=too-many-locals
+    def widgets_window(self) -> Window:
         """A Widgets window."""
         assert self.manager is not None
         manager = self.manager
@@ -341,7 +337,7 @@ class Demo(Application):
         )
         return window
 
-    def files_window(self) -> "FilesWindow":  # pylint: disable=too-many-locals
+    def files_window(self) -> "FilesWindow":
         """A Files window."""
         assert self.manager is not None
         manager = self.manager
@@ -508,7 +504,7 @@ def more_widgets_window() -> Window:
     return window
 
 
-def settings_dialog() -> Dialog:  # pylint: disable=too-many-locals
+def settings_dialog() -> Dialog:
     """A two-page settings dialog."""
     dialog = Dialog(
         title="Settings",
@@ -764,7 +760,7 @@ def folder_dialog(directory: str) -> Dialog:
     return dialog
 
 
-def explorer_window() -> Window:  # pylint: disable=too-many-locals
+def explorer_window() -> Window:
     """A folder tree beside a file table."""
     window = Window(
         title="Explorer",

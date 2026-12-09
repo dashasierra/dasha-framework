@@ -53,7 +53,7 @@ def chosen_colour(box: ComboBox) -> Colour | None:
     return theme.parse_colour(int(text) if text.isdigit() else text)
 
 
-class AppearancePage:  # pylint: disable=too-many-instance-attributes
+class AppearancePage:
     """The theme and role colour settings.
 
     :param dialog: The settings dialog.

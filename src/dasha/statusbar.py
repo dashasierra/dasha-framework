@@ -15,7 +15,7 @@ def status_text(source: object) -> str:
     return text if isinstance(text, str) else ""
 
 
-class StatusBar:  # pylint: disable=too-few-public-methods
+class StatusBar:
     """Draws status text and key hints on the bottom row."""
 
     style: Style = Style(foreground=BRIGHT_WHITE, background=BRIGHT_BLUE)

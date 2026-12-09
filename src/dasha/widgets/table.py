@@ -52,7 +52,7 @@ class Column:
         return text.ljust(self.width)
 
 
-class Table(ListBox):  # pylint: disable=too-many-instance-attributes
+class Table(ListBox):
     """Rows of fields under column headings.
 
     :param columns: The columns.

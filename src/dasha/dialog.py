@@ -560,7 +560,7 @@ def _place_in_row(buttons: list[Button], row: int, width: int, gap: int = 2) -> 
         column += button.rect.width + gap
 
 
-def _message_dialog(  # pylint: disable=too-many-arguments
+def _message_dialog(
     title: str,
     message: str,
     buttons: list[Button],
@@ -616,7 +616,7 @@ def confirm(
     return _message_dialog(title, message, buttons, status, align)
 
 
-def question(  # pylint: disable=too-many-arguments
+def question(
     title: str,
     message: str,
     answers: Sequence[tuple[str, str]],

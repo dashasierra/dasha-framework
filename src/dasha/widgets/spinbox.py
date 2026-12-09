@@ -12,7 +12,7 @@ from dasha.widgets.base import Widget
 from dasha.widgets.textbox import TextBox
 
 
-class SpinBox(Widget):  # pylint: disable=too-many-instance-attributes
+class SpinBox(Widget):
     """A number in a range, typed or stepped.
 
     :param row: Row in the window.

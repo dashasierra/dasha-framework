@@ -390,9 +390,7 @@ class ProcessTreeTests(unittest.TestCase):
             child.wait()
             """)
         # pylint: disable-next=consider-using-with
-        parent = subprocess.Popen(
-            [sys.executable, "-c", code]
-        )  # pylint: disable=consider-using-with
+        parent = subprocess.Popen([sys.executable, "-c", code])
         self.assertTrue(eventually(self._pid_written))
         watcher = int(self.pid_file.read_text())
         self.assertTrue(is_alive(watcher))

@@ -12,7 +12,7 @@ DROP_DOWN = "\N{BLACK DOWN-POINTING TRIANGLE}"
 """The drop-down button."""
 
 
-class ComboBox(Widget):  # pylint: disable=too-many-instance-attributes
+class ComboBox(Widget):
     """A field that drops down a list of choices.
 
     :param items: The choices.
@@ -34,7 +34,7 @@ class ComboBox(Widget):  # pylint: disable=too-many-instance-attributes
     """The style of the ``▼`` on the right."""
     min_width: int = 3
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         items: Iterable[str],
         row: int,

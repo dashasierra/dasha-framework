@@ -24,7 +24,7 @@ class GroupBox(Container, Widget):
     style: Style = Style()
     """Frame and title style."""
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         title: str,
         row: int,

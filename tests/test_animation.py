@@ -24,7 +24,7 @@ from tests.support import isolated_home
 COLUMNS, LINES = 40, 12
 
 
-class _Screen:  # pylint: disable=too-few-public-methods
+class _Screen:
     """A terminal of a fixed size that keeps nothing."""
 
     def size(self) -> tuple[int, int]:

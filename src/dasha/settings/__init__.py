@@ -190,7 +190,7 @@ class DesktopPage:
         return True
 
 
-class SettingsDialog(Dialog):  # pylint: disable=too-many-instance-attributes
+class SettingsDialog(Dialog):
     """Tabs of settings with OK, Cancel and Apply.
 
     :param manager: The presentation manager.

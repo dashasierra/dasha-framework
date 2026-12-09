@@ -11,17 +11,16 @@ from ctypes import wintypes
 assert sys.platform == "win32"  # lets mypy skip this module on other platforms
 
 # After the platform check, so other platforms never import it.
-# pylint: disable-next=wrong-import-position
 from dasha.pseudoterminal.base import READ_SIZE, PseudoTerminal, find_program
 
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 
-class _Coord(ctypes.Structure):  # pylint: disable=too-few-public-methods
+class _Coord(ctypes.Structure):
     _fields_ = [("X", wintypes.SHORT), ("Y", wintypes.SHORT)]
 
 
-class _StartupInfo(ctypes.Structure):  # pylint: disable=too-few-public-methods
+class _StartupInfo(ctypes.Structure):
     _fields_ = [
         ("cb", wintypes.DWORD),
         ("lpReserved", wintypes.LPWSTR),
@@ -44,11 +43,11 @@ class _StartupInfo(ctypes.Structure):  # pylint: disable=too-few-public-methods
     ]
 
 
-class _StartupInfoEx(ctypes.Structure):  # pylint: disable=too-few-public-methods
+class _StartupInfoEx(ctypes.Structure):
     _fields_ = [("StartupInfo", _StartupInfo), ("lpAttributeList", ctypes.c_void_p)]
 
 
-class _ProcessInformation(ctypes.Structure):  # pylint: disable=too-few-public-methods
+class _ProcessInformation(ctypes.Structure):
     _fields_ = [
         ("hProcess", wintypes.HANDLE),
         ("hThread", wintypes.HANDLE),
@@ -176,7 +175,7 @@ def _environment_block(env: Mapping[str, str]) -> ctypes.Array[ctypes.c_wchar]:
     return ctypes.create_unicode_buffer(text, len(text))
 
 
-class WindowsConPty(PseudoTerminal):  # pylint: disable=too-many-instance-attributes
+class WindowsConPty(PseudoTerminal):
     """A pseudo-terminal on Windows."""
 
     def __init__(self) -> None:

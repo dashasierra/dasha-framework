@@ -56,7 +56,7 @@ class PosixPty(PseudoTerminal):
             except BaseException as error:  # pylint: disable=broad-exception-caught
                 os.write(2, f"{argv[0]}: {error}\r\n".encode(errors="replace"))
             finally:
-                os._exit(127)  # pylint: disable=protected-access
+                os._exit(127)
         self.pid, self._fd = pid, fd
 
     def _read(self) -> bytes:

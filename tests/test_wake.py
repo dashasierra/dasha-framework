@@ -123,7 +123,7 @@ class ManagerTests(unittest.TestCase):
         manager.call_from_thread(lambda: calls.append("called"))
         manager.call_from_thread(manager.quit)
 
-        class Plain:  # pylint: disable=too-few-public-methods
+        class Plain:
             """A terminal without ``wake``."""
 
             def size(self) -> tuple[int, int]:

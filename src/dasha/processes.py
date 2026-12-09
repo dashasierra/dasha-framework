@@ -49,7 +49,7 @@ _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 
 
-class _BasicLimits(ctypes.Structure):  # pylint: disable=too-few-public-methods
+class _BasicLimits(ctypes.Structure):
     _fields_ = [
         ("PerProcessUserTimeLimit", ctypes.c_int64),
         ("PerJobUserTimeLimit", ctypes.c_int64),
@@ -63,7 +63,7 @@ class _BasicLimits(ctypes.Structure):  # pylint: disable=too-few-public-methods
     ]
 
 
-class _IoCounters(ctypes.Structure):  # pylint: disable=too-few-public-methods
+class _IoCounters(ctypes.Structure):
     _fields_ = [
         (name, ctypes.c_uint64)
         for name in (
@@ -77,7 +77,7 @@ class _IoCounters(ctypes.Structure):  # pylint: disable=too-few-public-methods
     ]
 
 
-class _Accounting(ctypes.Structure):  # pylint: disable=too-few-public-methods
+class _Accounting(ctypes.Structure):
     _fields_ = [
         ("TotalUserTime", ctypes.c_int64),
         ("TotalKernelTime", ctypes.c_int64),
@@ -90,7 +90,7 @@ class _Accounting(ctypes.Structure):  # pylint: disable=too-few-public-methods
     ]
 
 
-class _ExtendedLimits(ctypes.Structure):  # pylint: disable=too-few-public-methods
+class _ExtendedLimits(ctypes.Structure):
     _fields_ = [
         ("BasicLimitInformation", _BasicLimits),
         ("IoInfo", _IoCounters),
@@ -147,7 +147,6 @@ class ProcessTree:
         # if/else (not an early return) lets mypy skip the other platform's branch.
         if sys.platform != "win32":  # pylint: disable=no-else-return
             options["start_new_session"] = True
-            # pylint: disable-next=consider-using-with
             return cls(subprocess.Popen(command, **options))
         else:
             return cls._start_in_job(command, options)
@@ -212,7 +211,7 @@ class ProcessTree:
             self._wait_for_job(2.0)
         elif sys.platform != "win32":
             try:
-                os.killpg(process.pid, signal.SIGKILL)  # pylint: disable=no-member
+                os.killpg(process.pid, signal.SIGKILL)
             except OSError:
                 pass  # gone already
         if process.poll() is None:
@@ -318,6 +317,6 @@ def watch_parent(parent: int | None = None, interval: float = 1.0) -> None:
     def watch() -> None:
         while is_alive(watched):
             time.sleep(interval)
-        os._exit(1)  # pylint: disable=protected-access
+        os._exit(1)
 
     threading.Thread(target=watch, daemon=True, name="dasha-watch-parent").start()

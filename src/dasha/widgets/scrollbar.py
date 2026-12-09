@@ -10,7 +10,7 @@ from dasha.style import BLUE, CYAN, Style
 from dasha.widgets.base import Widget
 
 
-class ScrollBar(Widget):  # pylint: disable=too-many-instance-attributes
+class ScrollBar(Widget):
     """A vertical or horizontal scroll bar.
 
     :param row: Row in the window.

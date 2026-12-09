@@ -22,7 +22,7 @@ PATIENCE = 20.0
 """How long a test waits for a real program, at most."""
 
 
-class FakePty:  # pylint: disable=too-many-instance-attributes
+class FakePty:
     """A pseudo-terminal stand-in with no program."""
 
     def __init__(self) -> None:

@@ -122,7 +122,7 @@ def _colour(parts: list[str]) -> Colour | None:
     return None
 
 
-class _Cursor:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
+class _Cursor:  # pylint: disable=too-few-public-methods
     """What saving the cursor (``ESC 7``) saves."""
 
     def __init__(self) -> None:
@@ -135,7 +135,7 @@ class _Cursor:  # pylint: disable=too-few-public-methods,too-many-instance-attri
         self.shift = 0
 
 
-class Screen:  # pylint: disable=too-many-instance-attributes,too-many-public-methods
+class Screen:  # pylint: disable=too-many-instance-attributes
     """What a terminal shows, kept up to date by ``feed``.
 
     :param columns: Screen width.
@@ -190,7 +190,6 @@ class Screen:  # pylint: disable=too-many-instance-attributes,too-many-public-me
 
     def _reset_modes(self) -> None:
         """Back to how a terminal starts (all but the screen's contents)."""
-        # pylint: disable=attribute-defined-outside-init
         self.row = 0
         self.column = 0
         self._pending_wrap = False

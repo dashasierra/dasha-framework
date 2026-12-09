@@ -509,7 +509,7 @@ class _Inline:  # pylint: disable=too-few-public-methods
     :param depth: Nesting depth.
     """
 
-    def __init__(  # pylint: disable=too-many-arguments
+    def __init__(
         self,
         parser: _Parser,
         text: str,

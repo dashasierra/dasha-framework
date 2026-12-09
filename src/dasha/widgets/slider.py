@@ -15,7 +15,7 @@ KNOB = "\N{MEDIUM SHADE}"
 """Track and knob characters."""
 
 
-class Slider(Widget):  # pylint: disable=too-many-instance-attributes
+class Slider(Widget):
     """A knob that slides along a track.
 
     :param row: Row in the window.
