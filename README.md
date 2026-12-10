@@ -7,6 +7,8 @@ Dasha Framework has **no third-party dependencies**. It is built entirely on the
 Python standard library, using `ctypes` and similar modules to talk to the
 terminal directly.
 
+<img src="./docs/desktop-sample.png" align="center" />
+
 ## Features
 
 **The desktop**
