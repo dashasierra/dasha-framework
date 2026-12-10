@@ -68,7 +68,9 @@ class PosixConsole:
     def restore(self) -> None:
         """Put the terminal back the way ``enable`` found it."""
         if self._watching_resizes:
-            signal.signal(signal.SIGWINCH, self._saved_handler)  # pylint: disable=no-member
+            signal.signal(
+                signal.SIGWINCH, self._saved_handler
+            )  # pylint: disable=no-member
             self._watching_resizes = False
         with self._wake_lock:
             for fd in (self._wake_read, self._wake_write):
