@@ -187,9 +187,11 @@ Both call `build.yml`, which checks that the release's tag is `v` followed
 by `__version__` and that `CHANGELOG.md` has a dated section for that
 version, then builds the package and checks it as the Package check does.
 The built files are also attached to the GitHub release. Saving a draft
-release runs nothing; publishing the draft does. The uploads use API tokens
-kept in the repository's secrets (`TEST_PYPI_API_TOKEN` and
-`PYPI_API_TOKEN`), through the `testpypi` and `pypi` environments.
+release runs nothing; publishing the draft does. The uploads use PyPI's
+trusted publishing, through the `testpypi` and `pypi` environments, so no
+API token is kept anywhere. Each upload also carries signed attestations
+(provenance) saying which workflow and tag built the files, which PyPI
+shows on the project's file list.
 
 ### The monthly release
 
@@ -250,11 +252,11 @@ a new version.
 ### In a fork
 
 The release workflows publish the `dasha-framework` project itself, so they
-only work in this repository: a fork has neither the PyPI tokens nor
-dashabot's credentials. GitHub leaves scheduled workflows such as Monthly
-release turned off in a fork, so leave it off, and don't publish GitHub
-releases in your fork: Pre-release and Release would run and fail. Dry run
-needs no secrets, and works in a fork as it does here.
+only work in this repository: PyPI trusts only this repository, and a fork
+does not have dashabot's credentials. GitHub leaves scheduled workflows
+such as Monthly release turned off in a fork, so leave it off, and don't
+publish GitHub releases in your fork: Pre-release and Release would run
+and fail. Dry run needs no secrets, and works in a fork as it does here.
 
 ## Building dasha with PyInstaller
 

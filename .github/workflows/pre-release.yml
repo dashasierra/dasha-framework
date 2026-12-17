@@ -6,10 +6,13 @@
 # build.yml builds the package, then it is uploaded to TestPyPI and attached
 # to the release. Full releases are published by release.yml instead.
 #
-# Uploading uses the repository secret TEST_PYPI_API_TOKEN, an API token
-# from test.pypi.org, in the testpypi environment. A fork has no such
-# secret, so this only works in dashasierra/dasha-framework: don't publish
-# releases in a fork.
+# Uploading uses TestPyPI's trusted publishing, so there is no API token or
+# other secret: TestPyPI trusts this workflow (pre-release.yml, in the
+# testpypi environment of dashasierra/dasha-framework), which proves who it
+# is with an OpenID Connect token (id-token: write). The upload also carries
+# signed attestations (PEP 740 provenance). A fork isn't trusted by TestPyPI,
+# so this only works in dashasierra/dasha-framework: don't publish releases
+# in a fork.
 name: Pre-release
 
 on:
@@ -34,6 +37,8 @@ jobs:
     environment:
       name: testpypi
       url: https://test.pypi.org/project/dasha-framework/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write # trusted publishing, and signing the attestations
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -42,7 +47,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
-          password: ${{ secrets.TEST_PYPI_API_TOKEN }}
+          attestations: true
 
   assets:
     name: attach to the release
