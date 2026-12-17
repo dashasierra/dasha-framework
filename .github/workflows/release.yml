@@ -7,10 +7,13 @@
 # dasha.__version__. build.yml builds the package, then it is uploaded
 # to PyPI and attached to the release.
 #
-# Uploading uses the repository secret PYPI_API_TOKEN, an API token from
-# pypi.org, in the pypi environment. A fork has no such secret, so this
-# only works in dashasierra/dasha-framework: don't publish releases in a
-# fork.
+# Uploading uses PyPI's trusted publishing, so there is no API token or other
+# secret: PyPI trusts this workflow (release.yml, in the pypi environment of
+# dashasierra/dasha-framework), which proves who it is with an OpenID Connect
+# token (id-token: write). The upload also carries signed attestations
+# (PEP 740 provenance) saying that PyPI's files were built by this workflow
+# from this repository's tag. A fork isn't trusted by PyPI, so this only
+# works in dashasierra/dasha-framework: don't publish releases in a fork.
 name: Release
 
 on:
@@ -35,6 +38,8 @@ jobs:
     environment:
       name: pypi
       url: https://pypi.org/project/dasha-framework/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write # trusted publishing, and signing the attestations
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -42,7 +47,7 @@ jobs:
           path: dist/
       - uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
-          password: ${{ secrets.PYPI_API_TOKEN }}
+          attestations: true
 
   assets:
     name: attach to the release
