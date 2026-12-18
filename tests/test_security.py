@@ -137,6 +137,22 @@ class CheckedMessagesTests(Desktop):
             self.manager.compose(canvas)
         self.assertLess(write.call_count, 1000)
 
+    def test_a_row_of_a_million_empty_runs_costs_nothing(self) -> None:
+        """Runs with no text, which never reach a window's edge, are not kept."""
+        runs = [["", 0]] * 1_000_000 + [["ab", 0]]
+        rows = [[0, runs], [1, [["xy", 0]] * 20]]
+        paint = {"type": "paint", "id": 1, "styles": [[None, None, 0, 0, 0]],
+                 "size": [10, 2], "rows": rows}  # fmt: skip
+        self.dispatch(self.editor, paint)
+        self.assertIn(self.editor, self.server.hosts)
+        window = self.editor.windows[1]
+        self.assertEqual(window._runs[0], [])  # the million, and no more
+        self.assertEqual(sum(len(text) for text, _ in window._runs[1]), 10)
+        canvas = Canvas(80, 24)
+        started = time.monotonic()
+        self.manager.compose(canvas)
+        self.assertLess(time.monotonic() - started, 1)
+
     def test_too_many_windows_ends_it(self) -> None:
         """An application that opens window after window is ended."""
         for number in range(2, MAX_WINDOWS + 2):
