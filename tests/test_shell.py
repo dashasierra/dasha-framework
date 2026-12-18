@@ -33,7 +33,11 @@ class ShellCommandTests(unittest.TestCase):
             with patch.dict(os.environ, {"COMSPEC": r"C:\Windows\cmd.exe"}):
                 self.assertEqual(shell.shell_command(), [r"C:\Windows\cmd.exe"])
             with patch.dict(os.environ, {"COMSPEC": ""}):
-                self.assertEqual(shell.shell_command(), ["cmd.exe"])
+                with patch("dasha.shell.which", return_value=None):
+                    self.assertEqual(shell.shell_command(), ["cmd.exe"])
+                found = r"C:\Windows\System32\cmd.exe"
+                with patch("dasha.shell.which", return_value=found):
+                    self.assertEqual(shell.shell_command(), [found])
 
     def test_elsewhere(self) -> None:
         """SHELL, or /bin/sh."""
