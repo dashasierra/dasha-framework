@@ -1,0 +1,12 @@
+# Keeps the GitHub Actions that the workflows use up to date. Each is pinned
+# to a commit (with its version in a comment), which a tag that is moved
+# afterwards cannot change; Dependabot proposes the newer commits.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
