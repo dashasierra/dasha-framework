@@ -2,6 +2,7 @@
 
 # pylint: disable=protected-access
 
+import time
 import unittest
 
 from dasha import vt
@@ -163,6 +164,17 @@ class CsiTests(unittest.TestCase):
         self.assertEqual(screen.cursor, (0, 0))
         screen.feed("\x1b[I")
         self.assertEqual(screen.cursor, (0, 19))
+
+    def test_a_huge_tab_count_is_not_a_long_wait(self) -> None:
+        """CHT and CBT by a billion take no longer than by a line's width."""
+        screen = Screen(columns=20, lines=1)
+        started = time.monotonic()
+        for _ in range(20):
+            screen.feed("\x1b[999999999I")
+            self.assertEqual(screen.cursor, (0, 19))
+            screen.feed("\x1b[999999999Z")
+            self.assertEqual(screen.cursor, (0, 0))
+        self.assertLess(time.monotonic() - started, 5)
 
     def test_clearing_one_tab_stop(self) -> None:
         """TBC 0 clears the stop under the cursor."""

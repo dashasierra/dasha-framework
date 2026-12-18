@@ -760,7 +760,9 @@ class Screen:  # pylint: disable=too-many-instance-attributes
         :param count: Stops forward; negative is back.
         """
         column = self.column
-        for _ in range(abs(count)):
+        # Every stop is inside the line, so no more steps than it has columns
+        # can move the cursor: a count of a billion must not take a billion.
+        for _ in range(min(abs(count), self.columns)):
             if count > 0:
                 stops = [stop for stop in self._tabs if stop > column]
                 column = min(stops) if stops else self.columns - 1

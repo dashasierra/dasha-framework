@@ -1,6 +1,7 @@
 """The desktop's view of applications in other processes."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from itertools import islice
 from typing import TYPE_CHECKING, Any
 
 from dasha.application import Application
@@ -30,6 +31,8 @@ if TYPE_CHECKING:
 
 MAX_WINDOWS = 100
 """Most windows per application."""
+MAX_RUNS = 2_000_000
+"""Most runs of painted text kept per application, over all its windows."""
 MAX_MENU_ITEMS = 2000
 """Most menu items per application."""
 MAX_MENU_DEPTH = 16
@@ -62,6 +65,27 @@ def application_name(text: object) -> str:
     """
     name = "".join(char for char in one_line(text, MAX_NAME * 4) if char.isprintable())
     return name.strip()[:MAX_NAME]
+
+
+def _row(runs: Any, styles: Sequence[Style], width: int) -> list[tuple[str, Style]]:
+    """A painted row's runs, no more than the window's width.
+
+    :param runs: The encoded runs.
+    :param styles: The message's styles.
+    :param width: Characters the row is.
+    """
+    # A row of this width has at most this many runs, each of a character at
+    # least: more are empty, or past the edge, and cost every frame.
+    row: list[tuple[str, Style]] = []
+    room = width
+    for text, number in islice(runs, width):
+        text = str(text)[:room]
+        if text:
+            row.append((text, styles[number]))
+            room -= len(text)
+            if not room:
+                break
+    return row
 
 
 def _shadow_size(value: Any) -> int:
@@ -132,6 +156,8 @@ class RemoteWindow(Window):  # pylint: disable=too-many-instance-attributes
         """Whether the application's dialog takes every key."""
         self.close_on_outside_click = False
         self._runs: list[list[tuple[str, Style]]] = []
+        self.runs_held = 0
+        """How many runs of text it holds, which cost memory."""
         self._cursor: tuple[int, int] | None = None
         self._content = (0, 0)
         self._remote_focus = _Focus()
@@ -221,9 +247,18 @@ class RemoteWindow(Window):  # pylint: disable=too-many-instance-attributes
         if len(self._runs) != height:
             blank = [(" " * width, self.body_style)]
             self._runs = [list(blank) for _ in range(height)]
+            self.runs_held = height
         for number, runs in message["rows"]:
             if 0 <= number < height:
-                self._runs[number] = [(str(text), styles[n]) for text, n in runs]
+                row = _row(runs, styles, width)
+                self.runs_held += len(row) - len(self._runs[number])
+                self._runs[number] = row
+        # A row of a character each costs about 64 bytes a character: with the
+        # size of a window allowed to be 10,000 by 10,000, an application could
+        # fill the computer's memory with one.
+        held = sum(window.runs_held for window in self.host.windows.values())
+        if held > MAX_RUNS:
+            raise ProtocolError(f"more than {MAX_RUNS} runs of painted text")
         cursor = message.get("cursor")
         self._cursor = (
             None if cursor is None else (bounded(cursor[0]), bounded(cursor[1]))

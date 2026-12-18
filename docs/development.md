@@ -23,7 +23,8 @@ with the development tools:
 python -m pip install -e ".[dev]"
 ```
 
-The `dev` extra (autopep8, black, build, coverage, mypy, pylint and twine)
+The `dev` extra (autopep8, bandit, black, build, coverage, mypy, pylint, twine
+and zizmor)
 is for development only. A plain `pip install dasha-framework` installs nothing beyond
 the standard library.
 
@@ -130,9 +131,30 @@ python -m mypy
 Code should pass black, pylint and mypy without warnings before it is
 committed.
 
+## Security checks
+
+bandit reads the package for risky patterns (a shell built from text,
+unpickling, `eval`, temporary files in the open), and zizmor reads the
+workflows for the same kind of thing (an action that is not pinned to a
+commit, a workflow that trusts a pull request's text). Both report only
+what is medium or high severity, since the low ones are the program's own
+purpose, such as starting applications as processes:
+
+```bash
+python -m bandit -c pyproject.toml -r src -ll
+```
+
+```bash
+zizmor --min-severity medium --no-progress .github/workflows
+```
+
+To pin an action to a commit, write its full hash and the version it is in
+a comment: `uses: actions/checkout@<hash> # v7`. Dependabot proposes newer
+ones each month (`.github/dependabot.yml`).
+
 ## Checks on pull requests
 
-Every pull request into `master` runs seven GitHub Actions workflows, found
+Every pull request into `master` runs eight GitHub Actions workflows, found
 in `.github/workflows/`. Each is a separate check, so a failure shows
 exactly where the problem is:
 
@@ -148,6 +170,7 @@ exactly where the problem is:
   check.
 - **Docs**: builds the documentation as Read the Docs does, treating every
   warning as an error.
+- **Security** (bandit and zizmor): see above.
 - **Package**: builds the package as PyPI would receive it, checks it with
   twine, confirms that the wheel contains only `dasha`, then installs it in
   a clean environment and runs it.

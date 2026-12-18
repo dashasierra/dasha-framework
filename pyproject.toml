@@ -54,6 +54,8 @@ Changelog = "https://github.com/dashasierra/dasha-framework/blob/HEAD/CHANGELOG.
 # Install with: python -m pip install -e ".[dev]"
 dev = [
     "autopep8>=2.3",
+    # Security checks of the code (bandit) and of the workflows (zizmor).
+    "bandit>=1.8",
     # Pinned to a year's style: black changes its style each January, which
     # would fail every pull request's Format check at once.
     "black>=26.10,<27",
@@ -63,6 +65,7 @@ dev = [
     "mypy>=1.15",
     "pylint>=3.3",
     "twine>=6.0",
+    "zizmor>=1.5",
 ]
 # Building the documentation (docs/, published on Read the Docs).
 # Install with: python -m pip install -e ".[docs]"
@@ -93,6 +96,13 @@ target-version = ["py312"]
 # Matches black, so the two formatters agree.
 max_line_length = 88
 aggressive = 1
+
+[tool.bandit]
+# Only the package: the tests and example applications run nothing untrusted.
+# B101 is assert, which the code uses for type narrowing, and which only the
+# package's own state ever fails.
+exclude_dirs = ["tests", "apps", "docs", "frozen", ".venv"]
+skips = ["B101"]
 
 [tool.coverage.run]
 # Dasha Framework's own code only, not the tests or the example applications.

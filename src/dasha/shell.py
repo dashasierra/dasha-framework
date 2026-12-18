@@ -9,6 +9,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any, TextIO
 
+from dasha.processes import which
+
 SUSPENDED_VARIABLE = "DASHA_SUSPENDED"
 """Environment variable marking the command prompt."""
 
@@ -19,7 +21,8 @@ def shell_command() -> list[str]:
     """The user's shell command."""
     # if/else (not an early return) lets mypy skip the other platform's branch.
     if sys.platform == "win32":  # pylint: disable=no-else-return
-        return [os.environ.get("COMSPEC") or "cmd.exe"]
+        # Found on PATH, not left to Windows, which looks in the working folder first.
+        return [os.environ.get("COMSPEC") or which("cmd.exe") or "cmd.exe"]
     else:
         return [os.environ.get("SHELL") or "/bin/sh"]
 

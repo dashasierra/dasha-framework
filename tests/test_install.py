@@ -1,5 +1,6 @@
 """Tests for installing and running applications."""
 
+import os
 import sys
 import tempfile
 import unittest
@@ -303,6 +304,39 @@ class VenvAndPipTests(Home):
                 )
         self.assertEqual(problem, f"cannot make a virtual environment in {target}")
 
+    def plant(self, *modules: str) -> Path:
+        """Work in a folder holding modules that leave a mark if imported.
+
+        :param modules: Names of the packages to plant.
+        """
+        folder = self.root / "planted"
+        for name in modules:
+            self.write(
+                f"planted/{name}/__init__.py",
+                f"from pathlib import Path; Path('{name}.mark').write_text('x')\n",
+            )
+            self.write(f"planted/{name}/__main__.py", "")
+        previous = Path.cwd()
+        os.chdir(folder)
+        self.addCleanup(os.chdir, previous)
+        return folder
+
+    def test_the_working_folder_is_not_on_the_path_of_the_pythons_it_runs(
+        self,
+    ) -> None:
+        """A venv or importlib planted in the working folder is not run."""
+        folder = self.plant("venv", "importlib")
+        python = [sys.executable]
+        with redirect_stdout(StringIO()):
+            problem = install._make_venv(  # pylint: disable=protected-access
+                self.root / "made", with_pip=False, python=python
+            )
+        self.assertIsNone(problem)
+        self.assertTrue(venv_python(self.root / "made").exists())
+        self.assertTrue(install.module_found("json", Path(sys.executable)))
+        self.assertEqual(install.base_python(sys.executable), python)
+        self.assertEqual(sorted(path.name for path in folder.glob("*.mark")), [])
+
     def test_install_app_says_the_venv_failed(self) -> None:
         """install-app says why it made no venv, and installs nothing."""
         with mock.patch.object(install, "_make_venv", return_value="no room"):
@@ -327,6 +361,8 @@ class VenvAndPipTests(Home):
         self.assertEqual(
             run_pip.call_args.args[0][-3:], ["nltk", "-r", str(requirements)]
         )
+        # Not python -m pip from the working folder, where a pip could be planted.
+        self.assertEqual(run_pip.call_args.kwargs["env"]["PYTHONSAFEPATH"], "1")
 
     def test_install_app_says_pip_failed(self) -> None:
         """install-app says pip failed, and installs nothing."""

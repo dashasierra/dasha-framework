@@ -1,0 +1,43 @@
+# Checks Dasha Framework's code with bandit, and the workflows with zizmor, so
+# that a risky pattern (a shell command built from text, a pickle, a workflow
+# that trusts a pull request's text, an action that is not pinned to a commit)
+# fails the pull request. Both run on one platform: they read the code, not
+# run it. bandit reports only medium and high severity (-ll), as the low ones
+# are the uses of subprocess that this program is for; zizmor the same.
+name: Security
+
+on:
+  pull_request:
+    # "edited" covers a pull request moved onto the default branch.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    name: bandit and zizmor
+    # Pull requests into the default branch only, whatever it is called.
+    if: github.base_ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: bandit
+        # What to check and what to skip come from pyproject.toml.
+        run: python -m bandit -c pyproject.toml -r src -ll
+      - name: zizmor
+        run: zizmor --min-severity medium --no-progress .github/workflows

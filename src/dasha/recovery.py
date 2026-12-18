@@ -1,5 +1,6 @@
 """Surviving errors in the desktop's own code."""
 
+import os
 import time
 import traceback
 from collections.abc import Callable, Iterator
@@ -142,12 +143,16 @@ class Recovery:
             self._running[kind] = self._running.get(kind, 0) + 1
         stamp = datetime.now()
         try:
-            self.folder.mkdir(parents=True, exist_ok=True)
+            # Private, as an application's log is (on POSIX; Windows ignores modes).
+            self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             if self.log_path is None:
                 when = f"{stamp:%Y%m%d-%H%M%S}"
                 self.log_path = self.folder / f"{self.log_name}-{when}.log"
                 logs.prune(self.folder)
-            with open(self.log_path, "a", encoding="utf-8") as log:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+            with open(
+                os.open(self.log_path, flags, 0o600), "a", encoding="utf-8"
+            ) as log:
                 log.write(f"--- {stamp:%Y-%m-%d %H:%M:%S}\n")
                 log.write("".join(traceback.format_exception(error)))
         except OSError:
