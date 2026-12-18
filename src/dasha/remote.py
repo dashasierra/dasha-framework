@@ -1,6 +1,7 @@
 """The desktop's view of applications in other processes."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from itertools import islice
 from typing import TYPE_CHECKING, Any
 
 from dasha.application import Application
@@ -62,6 +63,27 @@ def application_name(text: object) -> str:
     """
     name = "".join(char for char in one_line(text, MAX_NAME * 4) if char.isprintable())
     return name.strip()[:MAX_NAME]
+
+
+def _row(runs: Any, styles: Sequence[Style], width: int) -> list[tuple[str, Style]]:
+    """A painted row's runs, no more than the window's width.
+
+    :param runs: The encoded runs.
+    :param styles: The message's styles.
+    :param width: Characters the row is.
+    """
+    # A row of this width has at most this many runs, each of a character at
+    # least: more are empty, or past the edge, and cost every frame.
+    row: list[tuple[str, Style]] = []
+    room = width
+    for text, number in islice(runs, width):
+        text = str(text)[:room]
+        if text:
+            row.append((text, styles[number]))
+            room -= len(text)
+            if not room:
+                break
+    return row
 
 
 def _shadow_size(value: Any) -> int:
@@ -223,7 +245,7 @@ class RemoteWindow(Window):  # pylint: disable=too-many-instance-attributes
             self._runs = [list(blank) for _ in range(height)]
         for number, runs in message["rows"]:
             if 0 <= number < height:
-                self._runs[number] = [(str(text), styles[n]) for text, n in runs]
+                self._runs[number] = _row(runs, styles, width)
         cursor = message.get("cursor")
         self._cursor = (
             None if cursor is None else (bounded(cursor[0]), bounded(cursor[1]))
