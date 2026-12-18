@@ -2,6 +2,7 @@
 
 import argparse
 import importlib.util
+import os
 import shutil
 import subprocess
 import sys
@@ -129,6 +130,15 @@ MINIMUM_PYTHON = (3, 12)
 """Oldest Python a virtual environment may have."""
 
 
+def _safe_environment() -> dict[str, str]:
+    """The environment for a Python that ignores the working folder."""
+    # Python puts the working folder first on the path for -c and -m, so a
+    # venv or pip (say) planted there would run in place of the real one.
+    # Python 3.11 and later keep it off the path (-P) when this is set; older
+    # ones ignore it.
+    return {**os.environ, "PYTHONSAFEPATH": "1"}
+
+
 def base_python(explicit: str | None = None) -> list[str] | str:
     """A Python command for making virtual environments, or what is wrong.
 
@@ -151,7 +161,11 @@ def base_python(explicit: str | None = None) -> list[str] | str:
     for command in candidates:
         try:
             done = subprocess.run(
-                [*command, "-c", check], check=False, capture_output=True, timeout=30
+                [*command, "-c", check],
+                check=False,
+                capture_output=True,
+                timeout=30,
+                env=_safe_environment(),
             )
         except (OSError, subprocess.TimeoutExpired):
             continue
@@ -170,7 +184,11 @@ def _make_venv(path: Path, with_pip: bool, python: list[str]) -> str | None:
     say(f"Making a virtual environment in {path} ...")
     options = [] if with_pip else ["--without-pip"]
     try:
-        done = subprocess.run([*python, "-m", "venv", *options, str(path)], check=False)
+        done = subprocess.run(
+            [*python, "-m", "venv", *options, str(path)],
+            check=False,
+            env=_safe_environment(),
+        )
     except OSError as error:
         return f"cannot make a virtual environment in {path}: {error}"
     if done.returncode != 0:
@@ -191,7 +209,9 @@ def _pip(python: Path, args: argparse.Namespace) -> str | None:
         return None
     say("Installing", " ".join(requirements), "...")
     done = subprocess.run(
-        [str(python), "-m", "pip", "install", *requirements], check=False
+        [str(python), "-m", "pip", "install", *requirements],
+        check=False,
+        env=_safe_environment(),
     )
     return None if done.returncode == 0 else "pip could not install everything"
 
@@ -211,7 +231,12 @@ def module_found(module: str, python: Path | None) -> bool:
         "import importlib.util, sys; "
         f"sys.exit(importlib.util.find_spec({module!r}) is None)"
     )
-    return subprocess.run([str(python), "-c", check], check=False).returncode == 0
+    return (
+        subprocess.run(
+            [str(python), "-c", check], check=False, env=_safe_environment()
+        ).returncode
+        == 0
+    )
 
 
 class _InstallError(Exception):
