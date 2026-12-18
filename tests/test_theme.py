@@ -540,6 +540,12 @@ class CommandLineTests(ThemeIsolation):
         self.run_main("--monochrome", "--colours", str(self.path), "--key-test")
         self.assertEqual(theme.current_theme(), theme.MONOCHROME_THEME)
 
+    def test_no_color_option_is_monochrome(self) -> None:
+        """--no-color does the same as --monochrome."""
+        self.path.write_text("{}", encoding="utf-8")  # a named file must exist
+        self.run_main("--no-color", "--colours", str(self.path), "--key-test")
+        self.assertEqual(theme.current_theme(), theme.MONOCHROME_THEME)
+
     def test_monochrome_leaves_out_the_colours_file(self) -> None:
         """Monochrome leaves out the colours file."""
         colours = {

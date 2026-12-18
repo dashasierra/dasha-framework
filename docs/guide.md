@@ -1777,7 +1777,7 @@ and bright blue dialogs), `dark` (light text on black and dark grey),
 and green buttons on a grey desktop). A user's
 `~/.dasha/colours.json` chooses one of these and overrides any roles it
 likes; each file in `~/.dasha/themes/` adds another theme; and
-`--monochrome` or `NO_COLOR` selects the monochrome theme.
+`--monochrome`, `--no-color` or `NO_COLOR` selects the monochrome theme.
 
 The theme can be changed while Dasha Framework is running, from the system menu's
 Themes or by an application calling `set_theme`.
