@@ -215,7 +215,7 @@ in the developer guide, and the example applications in `apps/`.
 | `-c FILE`, `--colours FILE` | Use this colours file (default `~/.dasha/colours.json`) |
 | `--init-colours` | Write the default colours to the colours file, ready to edit |
 | `--init-theme NAME` | Write a new theme, `NAME`, to edit, in `~/.dasha/themes/` |
-| `--monochrome` | Use the Monochrome theme: no colours, only bold, underline and reverse video |
+| `--monochrome`, `--no-color` | Use the Monochrome theme: no colours, only bold, underline and reverse video |
 | `-d DEPTH`, `--colour-depth DEPTH` | Draw colours at `24bit`, `256` or `16` colours, or `auto` (the default); remembered for next time |
 | `-m`, `--show-mouse` | Invert the cell under the mouse, for terminals that show no pointer; remembered for next time |
 | `-k`, `--key-test` | Show the name of each key as you press it (Ctrl+C to finish) |
@@ -252,7 +252,7 @@ To see exactly what your terminal sends for each key, run:
 dasha --key-test
 ```
 
-For a terminal without colour, run `dasha desktop --monochrome`, or set
+For a terminal without colour, run `dasha desktop --monochrome` (or `--no-color`), or set
 `NO_COLOR` to keep colour out altogether (the themes cannot be changed until
 it is removed). To change the colours while Dasha Framework is running, choose a
 theme from the system menu's Themes: Default, Dark, Monochrome, Vision, or one of

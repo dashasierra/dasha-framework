@@ -195,6 +195,8 @@ def _parse_arguments(
     )
     parser.add_argument(
         "--monochrome",
+        "--no-color",
+        dest="monochrome",
         action="store_true",
         help="use no colours, only bold, underline and reverse video "
         "(also chosen by the NO_COLOR environment variable)",

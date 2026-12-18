@@ -45,7 +45,7 @@ changed, so anything else in the file stays as you wrote it. Choosing
 When Dasha Framework starts, it picks its colours from the first of these that
 applies:
 
-1. the `--monochrome` option, the `NO_COLOR` environment variable, or a
+1. the `--monochrome` (or `--no-color`) option, the `NO_COLOR` environment variable, or a
    terminal with no colours (see [Monochrome mode](#monochrome-mode));
 2. a colours file named with `--colours FILE`;
 3. the theme you chose last;
@@ -99,19 +99,20 @@ window, menu selections, focused buttons and mnemonic letters all remain
 easy to tell apart. Dasha Framework uses this theme when any of the following is
 true:
 
-- it is run with `--monochrome`;
+- it is run with `--monochrome` or `--no-color` (they are the same);
 - the colours file says `"base": "monochrome"`;
 - the `NO_COLOR` environment variable is set to anything but an empty
   string ([no-color.org](https://no-color.org));
 - the terminal has no colours (`TERM` is `dumb`, or a VT terminal such as
   `vt100`, and `COLORTERM` is not set).
 
-`--monochrome` and `NO_COLOR` always take priority, and give the Monochrome
-theme exactly as the Themes menu does: the colours file's changes are left
-out, since they may add colours.
+`--monochrome`, `--no-color` and `NO_COLOR` always take priority, and give the
+Monochrome theme exactly as the Themes menu does: the colours file's changes
+are left out, since they may add colours.
 
-`--monochrome`, like choosing Monochrome from the Themes menu, only chooses
-where to start: another theme can still be chosen while Dasha Framework runs.
+`--monochrome` and `--no-color`, like choosing Monochrome from the Themes
+menu, only choose where to start: another theme can still be chosen while
+Dasha Framework runs.
 **`NO_COLOR` keeps out colour altogether.** While it is set:
 
 - the system menu's **Themes** is greyed out;
