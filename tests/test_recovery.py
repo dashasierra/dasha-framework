@@ -3,6 +3,7 @@
 # pylint: disable=protected-access
 
 import os
+import stat
 import sys
 import tempfile
 import unittest
@@ -306,6 +307,16 @@ class LogTests(unittest.TestCase):
             text = first.read_text(encoding="utf-8")
             self.assertEqual(text.count("--- "), 2)
             self.assertIn("ValueError: two", text)
+
+    @unittest.skipUnless(os.name == "posix", "Windows ignores modes")
+    def test_the_log_is_private(self) -> None:
+        """Only its user may read the log, as for an application's."""
+        with tempfile.TemporaryDirectory() as folder:
+            logs_folder = Path(folder, "logs")
+            log = Recovery(logs_folder).record(RuntimeError("secret"))
+            assert log is not None
+            self.assertEqual(stat.S_IMODE(log.stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE(logs_folder.stat().st_mode), 0o700)
 
     def test_cannot_be_written(self) -> None:
         """Counted all the same, and the message says so."""
