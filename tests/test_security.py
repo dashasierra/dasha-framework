@@ -153,6 +153,27 @@ class CheckedMessagesTests(Desktop):
         self.manager.compose(canvas)
         self.assertLess(time.monotonic() - started, 1)
 
+    def test_painting_more_than_it_may_hold_ends_it(self) -> None:
+        """An application filling the desktop's memory with runs is ended."""
+        window = self.editor.windows[1]
+        cells = [["x", 0]] * 40
+
+        def paint(*numbers: int) -> Message:
+            rows = [[n, cells] for n in numbers]
+            return {"type": "paint", "id": 1, "styles": [[None, None, 0, 0, 0]],
+                    "size": [40, 10], "rows": rows}  # fmt: skip
+
+        with mock.patch("dasha.remote.MAX_RUNS", 300):
+            self.dispatch(self.editor, paint(*range(5)))  # 5 rows of 40, 5 blank
+            self.assertEqual(window.runs_held, 205)
+            self.assertIn(self.editor, self.server.hosts)
+            self.dispatch(self.editor, paint(0, 1, 2, 3, 4))  # the same rows again
+            self.assertEqual(window.runs_held, 205)  # replaced, not added
+            self.assertIn(self.editor, self.server.hosts)
+            self.dispatch(self.editor, paint(*range(10)))
+            self.assertNotIn(self.editor, self.server.hosts)
+        self.assertEqual(self.server.notices[-1][0], "Application stopped")
+
     def test_too_many_windows_ends_it(self) -> None:
         """An application that opens window after window is ended."""
         for number in range(2, MAX_WINDOWS + 2):
