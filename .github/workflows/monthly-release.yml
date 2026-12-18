@@ -1,5 +1,7 @@
-# Releases a new patch version of Dasha Framework on the 1st of every month,
-# if anything new has reached master since the last release.
+# Releases a new version of Dasha Framework on the 1st of every month, if
+# anything new has reached master since the last release. A scheduled run
+# always raises the patch; a run by hand can raise the patch, the minor or
+# the major version (see "bump" below).
 #
 # "Something new" means a commit since the last release's tag (v*) that was
 # not made by dashabot[bot], so the version bumps this workflow makes don't
@@ -8,8 +10,11 @@
 # section has no entries, the month is skipped.
 #
 # Otherwise, dashabot[bot]:
-#   1. adds 1 to the patch of dasha.__version__ (0.0.1 -> 0.0.2; the major
-#      and minor versions stay the same) in src/dasha/__init__.py;
+#   1. raises dasha.__version__ in src/dasha/__init__.py, by the bump asked
+#      for (below), the parts after it going back to 0:
+#        patch  0.1.2 -> 0.1.3   (always, when the schedule starts it)
+#        minor  0.1.2 -> 0.2.0
+#        major  0.1.2 -> 1.0.0
 #   2. renames CHANGELOG.md's "## [Unreleased]" section to
 #      "## [0.0.2] - YYYY-MM-DD" with a new, empty "## [Unreleased]" above
 #      it, and updates the links at the bottom, as build.yml and
@@ -20,6 +25,13 @@
 #      changelog's entries as its notes. pre-release.yml then publishes it
 #      to TestPyPI. The release must be made with dashabot's token: a
 #      release made with GITHUB_TOKEN would not start pre-release.yml.
+#
+# The bump is decided once, in the "Anything new" step, and everything after
+# it (the changelog, __version__, the pull request, the tag and the release)
+# uses the version it works out. Nothing downstream is told, or needs to know,
+# what kind of bump it was: build.yml, pre-release.yml, release.yml and
+# dry-run.yml take the version from dasha.__version__ and the release's tag
+# alone, so they treat a minor or major release exactly as a patch one.
 #
 # Once the pre-release has been checked, edit it on GitHub, untick "Set as a
 # pre-release" (and tick "Set as the latest release"), and update it.
@@ -41,9 +53,10 @@
 # days, so if a month is ever missed, check Actions > Monthly release.
 #
 # It can also be run by hand (Actions > Monthly release > Run workflow),
-# with the same rules. "Dry run", ticked by default, shows the changes and
-# release notes it would make without pushing, merging or releasing
-# anything.
+# with the same rules, and "Bump" chooses patch (the default), minor or
+# major. A scheduled run has no inputs, so it is always a patch. "Dry run",
+# ticked by default, shows the changes and release notes it would make
+# without pushing, merging or releasing anything.
 name: Monthly release
 
 on:
@@ -54,6 +67,14 @@ on:
     - cron: "17 08 1 * *"
   workflow_dispatch:
     inputs:
+      bump:
+        description: Bump (which part of the version to raise; a scheduled run always raises the patch)
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
       dry-run:
         description: Dry run (show what would be released, but change nothing)
         type: boolean
@@ -88,7 +109,7 @@ jobs:
           echo "Enabled $file"
 
   release:
-    name: bump the patch version and release
+    name: bump the version and release
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -113,13 +134,28 @@ jobs:
         id: check
         env:
           BOT: ${{ steps.app-token.outputs.app-slug }}[bot]
+          # A scheduled run has no inputs, so it is always a patch.
+          BUMP: ${{ inputs.bump || 'patch' }}
         run: |
           version=$(python3 -c "import sys; sys.path.insert(0, 'src'); import dasha; print(dasha.__version__)")
           if [[ ! $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
             echo "dasha.__version__ is '$version', not MAJOR.MINOR.PATCH" >&2
             exit 1
           fi
-          next="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+          major=${BASH_REMATCH[1]}
+          minor=${BASH_REMATCH[2]}
+          patch=${BASH_REMATCH[3]}
+          # The one place the bump is applied: every later step, and every
+          # workflow the release starts, uses the version worked out here.
+          case "$BUMP" in
+            patch) next="$major.$minor.$((patch + 1))" ;;
+            minor) next="$major.$((minor + 1)).0" ;;
+            major) next="$((major + 1)).0.0" ;;
+            *)
+              echo "The bump is '$BUMP', not patch, minor or major" >&2
+              exit 1
+              ;;
+          esac
 
           if last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null); then
             range="$last..HEAD"
@@ -131,7 +167,7 @@ jobs:
           new=$(git log --no-merges --format='%an%x09%h %an: %s' "$range" |
             awk -F '\t' -v bot="$BOT" '$1 != bot { print $2 }')
 
-          echo "dasha $version; last release $last; next would be $next"
+          echo "dasha $version; last release $last; next would be $next ($BUMP bump)"
           if [ -z "$new" ]; then
             note="Nothing new on $BASE since $last (not counting $BOT), so there is nothing to release this month."
             echo "::notice::$note"
@@ -149,6 +185,7 @@ jobs:
           {
             echo "changes=true"
             echo "version=$next"
+            echo "bump=$BUMP"
           } >> "$GITHUB_OUTPUT"
 
       - name: Bump the version and the changelog
@@ -232,12 +269,13 @@ jobs:
           NOTES: ${{ runner.temp }}/notes.md
           DRY_RUN: ${{ inputs.dry-run == true }}
           VERSION: ${{ steps.check.outputs.version }}
+          BUMP: ${{ steps.check.outputs.bump }}
         run: |
           git diff
           echo "--- Release notes ---"
           cat "$NOTES"
           if [ "$DRY_RUN" = true ]; then
-            echo "Dry run: v$VERSION would be published as a pre-release with these notes. Nothing was changed." >> "$GITHUB_STEP_SUMMARY"
+            echo "Dry run: v$VERSION ($BUMP bump) would be published as a pre-release with these notes. Nothing was changed." >> "$GITHUB_STEP_SUMMARY"
             cat "$NOTES" >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -248,6 +286,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BOT: ${{ steps.app-token.outputs.app-slug }}[bot]
           VERSION: ${{ steps.check.outputs.version }}
+          BUMP: ${{ steps.check.outputs.bump }}
           NOTES: ${{ runner.temp }}/notes.md
         run: |
           # Commits made as dashabot, so the next run doesn't count them.
@@ -260,7 +299,7 @@ jobs:
           git commit -a -m "Release v$VERSION"
           git push origin "$branch"
 
-          body=$(printf 'Bumps the version to %s for the monthly release, made by the Monthly release workflow.\n\n%s\n' "$VERSION" "$(cat "$NOTES")")
+          body=$(printf 'Bumps the version to %s (a %s bump) for the release, made by the Monthly release workflow.\n\n%s\n' "$VERSION" "$BUMP" "$(cat "$NOTES")")
           url=$(gh pr create --base "$BASE" --head "$branch" --title "Release v$VERSION" --body "$body")
           echo "$url"
 
@@ -291,6 +330,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           VERSION: ${{ steps.check.outputs.version }}
+          BUMP: ${{ steps.check.outputs.bump }}
           SHA: ${{ steps.merge.outputs.sha }}
           NOTES: ${{ runner.temp }}/notes.md
         run: |
@@ -300,7 +340,7 @@ jobs:
             --notes-file "$NOTES" \
             --prerelease
           {
-            echo "Published v$VERSION as a pre-release. pre-release.yml publishes it to TestPyPI."
+            echo "Published v$VERSION ($BUMP bump) as a pre-release. pre-release.yml publishes it to TestPyPI."
             echo
             echo "To publish it to PyPI, edit the release on GitHub and untick \"Set as a pre-release\"; release.yml then runs."
           } >> "$GITHUB_STEP_SUMMARY"

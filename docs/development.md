@@ -223,7 +223,7 @@ the 1st of every month, if anything has reached `master` since the last
 release and the changelog's "Unreleased" section has entries. It acts as
 dashabot, the project's GitHub App, and:
 
-1. adds 1 to the patch of `__version__` (0.0.1 becomes 0.0.2);
+1. raises `__version__` (a patch release turns 0.0.1 into 0.0.2);
 2. turns the "Unreleased" section of `CHANGELOG.md` into a dated section
    for the new version, with a new, empty "Unreleased" above it, and
    updates the links at the bottom;
@@ -242,9 +242,29 @@ why. The workflow can also be run by hand (Actions > Monthly release > Run
 workflow). Its "Dry run" option, ticked by default, shows the changes and
 release notes it would make without changing anything.
 
+A scheduled run is always a patch release. A run by hand can choose the
+"Bump" (patch, the default, minor or major), and the parts after it go back
+to 0:
+
+| Bump  | From  | To    |
+| ----- | ----- | ----- |
+| patch | 0.1.2 | 0.1.3 |
+| minor | 0.1.2 | 0.2.0 |
+| major | 0.1.2 | 1.0.0 |
+
+The bump is worked out once, and the changelog, `__version__`, the pull
+request, the tag and the release all use the version it gives. The other
+workflows (Pre-release, Release, Dry run) take the version from `__version__`
+and the release's tag alone, so a minor or major release goes through them
+exactly as a patch one does. The same rules apply as for a patch release:
+nothing new since the last release, or an empty "Unreleased" section, skips
+the run. Run it with "Dry run" ticked first to check the version it would
+release.
+
 ### Releasing by hand
 
-A version can also be released without waiting for the 1st:
+A version can also be released without waiting for the 1st, and without the
+workflow (to choose the version yourself, for example):
 
 1. In a pull request, set `__version__` in `src/dasha/__init__.py` and
    add a section for the version to `CHANGELOG.md`
