@@ -1,9 +1,13 @@
 """Tests for the Run dialog's Browse and Cancel."""
 
+# pylint: disable=protected-access
+
 import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
+import ast
 
 from dasha.dialog import Dialog
 from dasha.filedialog import FileDialog
@@ -12,6 +16,7 @@ from dasha.registry import venv_python
 from dasha.rundialog import RunDialog, find_classes, find_venv, likely_class
 from dasha.shortcuts import Shortcuts
 from dasha.widgets import Button
+from dasha import rundialog
 
 
 class Picking(PresentationManager):
@@ -269,6 +274,68 @@ class FillingInTests(Script):
         self.assertEqual(RunDialog().summary.text, "")
         missing = RunDialog(program=str(self.root / "missing.py"))
         self.assertEqual(missing.summary.text, "No such script")
+
+
+class RunDialogTests(unittest.TestCase):
+    """Reading a script to guess its class."""
+
+    def test_a_script_too_large_to_read(self) -> None:
+        """Nothing is guessed."""
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder, "app.py")
+            script.write_text("x = 1\n", encoding="utf-8")
+            with mock.patch.object(rundialog, "LARGEST_SCRIPT", 1):
+                self.assertEqual(rundialog._read_classes(script), ([], set()))
+
+    def test_a_base_that_is_neither_a_name_nor_an_attribute(self) -> None:
+        """No name."""
+        base = ast.parse("class A(make()): pass").body[0]
+        assert isinstance(base, ast.ClassDef)
+        self.assertEqual(rundialog._base_name(base.bases[0]), "")
+
+
+class RunDialogGapTests(unittest.TestCase):
+    """The Run dialog, in the rarer cases."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(folder.cleanup)
+        self.script = Path(folder.name, "app.py")
+        self.script.write_text(
+            "from dasha import Application\nclass App(Application): pass\n",
+            encoding="utf-8",
+        )
+
+    def test_the_same_script_again(self) -> None:
+        """Nothing is read again."""
+        dialog = RunDialog()
+        dialog.program.text = str(self.script)
+        dialog._program_changed()
+        read = dialog._read
+        dialog._program_changed()
+        self.assertEqual(dialog._read, read)
+
+    def test_a_class_and_environment_typed_first(self) -> None:
+        """Not replaced by guesses."""
+        dialog = RunDialog()
+        dialog.class_box.text = "Mine"
+        dialog.venv.text = "my-venv"
+        dialog.program.text = str(self.script)
+        dialog._program_changed()
+        self.assertEqual(dialog.class_box.text, "Mine")
+        self.assertEqual(dialog.venv.text, "my-venv")
+
+    def test_fitting_the_options_on_a_desktop(self) -> None:
+        """Kept within reach."""
+        manager = PresentationManager()
+        manager.handle_resize(80, 24)
+        dialog = RunDialog()
+        manager.add(dialog)
+        options = mock.Mock()
+        options.expanded = True
+        with mock.patch.object(manager, "keep_reachable") as keep:
+            dialog._fit(options)
+        keep.assert_called_once_with(dialog)
 
 
 if __name__ == "__main__":

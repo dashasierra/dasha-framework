@@ -1,12 +1,16 @@
 """Tests for the file dialog."""
 
+# pylint: disable=protected-access
+
 import os
 import tempfile
 import unittest
 from unittest import mock
+import shutil
 
 from dasha import filedialog
 from dasha.filedialog import FileDialog, list_drives
+from dasha.widgets import Button
 from tests.test_dialog import ask
 
 S = os.sep
@@ -240,6 +244,90 @@ class DriveTests(unittest.TestCase):
             with mock.patch.object(dialog, "change_directory", return_value=True) as go:
                 dialog.drive_box.choose(1)
             go.assert_called_once_with("Q:" + S)
+
+
+class FileDialogGapTests(unittest.TestCase):
+    """A dialog on a folder that is there."""
+
+    def setUp(self) -> None:
+        patcher = mock.patch.object(FileDialog, "show_drives", False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.root = self.made_folder()
+
+    def made_folder(self) -> str:
+        """A folder with a file and a folder in it, removed after the test."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        root = os.path.realpath(folder)
+        with open(os.path.join(root, "a.txt"), "w", encoding="utf-8") as file:
+            file.write("x")
+        os.mkdir(os.path.join(root, "sub"))
+        return root
+
+    def test_drives_that_cannot_be_listed(self) -> None:
+        """Each letter is tried instead."""
+        with (
+            mock.patch.object(os, "name", "nt"),
+            mock.patch.object(os, "listdrives", create=True, side_effect=OSError),
+            mock.patch.object(os.path, "exists", side_effect=lambda p: p[0] == "C"),
+        ):
+            self.assertEqual(list_drives(), [f"C:{S}"])
+
+    def test_a_filter_for_everything_is_not_added_again(self) -> None:
+        """Only the one given."""
+        dialog = FileDialog("Open", directory=self.root, filters=[("Any", "*")])
+        self.assertEqual(dialog.type_box.items, ["Any (*)"])
+
+    def test_a_folder_that_cannot_be_read(self) -> None:
+        """The top of the file system is shown instead."""
+        with mock.patch.object(FileDialog, "refresh", side_effect=[False, True]) as r:
+            dialog = FileDialog("Open", directory=self.root)
+        self.assertEqual(r.call_count, 2)
+        self.assertEqual(dialog.directory, os.path.abspath(os.sep))
+
+    def test_a_drive_that_is_not_listed(self) -> None:
+        """No drive is chosen."""
+        with (
+            mock.patch.object(FileDialog, "show_drives", True),
+            mock.patch.object(filedialog, "list_drives", return_value=["?:\\"]),
+        ):
+            dialog = FileDialog("Open", directory=self.root)
+        self.assertEqual(dialog.drive_box.items, ["?:"])  # type: ignore[union-attr]
+
+    def test_a_drive_that_cannot_be_read(self) -> None:
+        """The folder shown stays."""
+        with (
+            mock.patch.object(FileDialog, "show_drives", True),
+            mock.patch.object(filedialog, "list_drives", return_value=["Q:\\", "R:\\"]),
+        ):
+            dialog = FileDialog("Open", directory=self.root)
+            assert dialog.drive_box is not None
+            with mock.patch.object(dialog, "change_directory", return_value=False):
+                dialog.drive_box.choose(1)
+        self.assertEqual(dialog.directory, self.root)
+
+    def test_a_file_that_cannot_be_examined(self) -> None:
+        """Only its name is said."""
+        dialog = FileDialog("Open", directory=self.root)
+        dialog.files.move_to(dialog.files.items.index("a.txt"))
+        with mock.patch.object(os, "stat", side_effect=OSError):
+            dialog._highlighted(dialog.files)
+        self.assertEqual(dialog.info_label.text, "a.txt")
+
+    def test_cancel(self) -> None:
+        """Answers cancel."""
+        dialog = FileDialog("Open", directory=self.root)
+        dialog.button_pressed(Button("&Cancel", 0, 0, result="cancel", name="cancel"))
+        self.assertEqual(dialog.result, "cancel")
+
+    def test_a_folder_that_cannot_be_entered(self) -> None:
+        """The name is kept."""
+        dialog = FileDialog("Open", directory=self.root)
+        dialog.name_box.text = "sub"
+        with mock.patch.object(dialog, "change_directory", return_value=False):
+            dialog.accept()
+        self.assertEqual(dialog.name_box.text, "sub")
 
 
 if __name__ == "__main__":

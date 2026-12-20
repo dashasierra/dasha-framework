@@ -437,5 +437,65 @@ class StandaloneLogTests(unittest.TestCase):
         self.assertNotIn("dasha", recovery.summary(gave_up=False).casefold())
 
 
+class LogFileTests(unittest.TestCase):
+    """Reading and tidying logs."""
+
+    def test_last_line_of_a_log_that_is_gone(self) -> None:
+        """Nothing."""
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(logs.last_line(Path(folder, "gone.log")), "")
+
+    def test_pruning_a_folder_that_cannot_be_listed(self) -> None:
+        """Left alone."""
+        with mock.patch.object(Path, "glob", side_effect=OSError):
+            logs.prune(Path("nowhere"), keep=1)
+
+    def test_pruning_logs_that_cannot_be_deleted(self) -> None:
+        """Left alone, still."""
+        with tempfile.TemporaryDirectory() as folder:
+            for number in range(3):
+                Path(folder, f"{number}.log").write_text("x", encoding="utf-8")
+            with mock.patch.object(Path, "unlink", side_effect=OSError):
+                logs.prune(Path(folder), keep=1)
+            self.assertEqual(len(list(Path(folder).glob("*.log"))), 3)
+            logs.prune(Path(folder), keep=1)
+            self.assertEqual(len(list(Path(folder).glob("*.log"))), 1)
+
+
+class FailingTerminal:
+    """A terminal whose every call fails."""
+
+    def __init__(self) -> None:
+        self.error = OSError(5, "Input/output error")
+
+    def size(self) -> tuple[int, int]:
+        """Fail."""
+        raise self.error
+
+    def write(self, text: str) -> None:
+        """Fail.
+
+        :param text: Ignored.
+        """
+        raise self.error
+
+    def flush(self) -> None:
+        """Fail."""
+        raise self.error
+
+
+class GuardedTerminalTests(unittest.TestCase):
+    """A terminal that fails, as a closed one does."""
+
+    def test_every_failure_is_the_terminals(self) -> None:
+        """Each call says the terminal failed."""
+        guarded = GuardedTerminal(FailingTerminal())
+        for call in (guarded.size, guarded.flush, lambda: guarded.write("x")):
+            with self.subTest(call=call):
+                with self.assertRaises(TerminalFailed) as caught:
+                    call()
+                self.assertEqual(caught.exception.strerror, "Input/output error")
+
+
 if __name__ == "__main__":
     unittest.main()

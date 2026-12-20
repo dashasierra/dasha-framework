@@ -1,5 +1,7 @@
 """More tests for the application side of the desktop."""
 
+# pylint: disable=protected-access
+
 import json
 import os
 import sys
@@ -11,7 +13,7 @@ from unittest import mock
 
 from dasha import client, theme
 from dasha.canvas import Rect
-from dasha.client import ClientManager, look_of, run_hosted
+from dasha.client import ClientManager, look_of, run_hosted, _Waker, frame_of, menu_at
 from dasha.dialog import Dialog, ListPopup
 from dasha.events import MouseEvent
 from dasha.processes import DESKTOP_PID_VARIABLE
@@ -26,6 +28,8 @@ from dasha.protocol import (
 )
 from dasha.widgets import TextBox, Widget
 from dasha.window import Window
+from dasha.style import RED, Style
+from dasha.menu import Menu, MenuItem
 from tests.hosted_apps import Hello
 from tests.test_hosting import WELCOME, drain, of_type
 from tests.support import pipe
@@ -321,6 +325,54 @@ class RunHostedTests(unittest.TestCase):
         json.loads(colours)  # what was sent was a colours file
         # Key releases were reported while it ran, and are not left on.
         self.assertFalse(Widget.key_releases)
+
+
+class MenuAtTests(unittest.TestCase):
+    """Finding a menu from a path."""
+
+    def test_a_path_through_an_item_with_no_submenu(self) -> None:
+        """No menu."""
+        menus = [Menu("File", [MenuItem("New", print)])]
+        self.assertIsNone(menu_at(menus, [0, 0, 0]))
+
+
+class FrameTests(unittest.TestCase):
+    """A window's frame, as sent."""
+
+    def test_a_style_that_differs(self) -> None:
+        """Sent."""
+        window = Window("W", Rect(0, 0, 5, 20))
+        window.shadow_style = Style(foreground=RED)
+        self.assertIn("shadow_style", frame_of(window))
+
+
+class WakerTests(unittest.TestCase):
+    """Waking the loop."""
+
+    def test_a_pipe_that_has_gone(self) -> None:
+        """Nothing to wake."""
+        waker = _Waker()
+        self.addCleanup(waker.close)
+        writer = mock.Mock()
+        writer.closed = False
+        writer.send_bytes.side_effect = OSError
+        waker._writer = writer
+        waker.wake()
+        self.assertFalse(waker._sent)
+
+
+class WelcomeTests(unittest.TestCase):
+    """What the desktop says first."""
+
+    def test_the_clipboard_it_has(self) -> None:
+        """Taken."""
+        _desktop, app_end = pipe()
+        manager = ClientManager(app_end, {**WELCOME, "clipboard": "from the desktop"})
+        self.addCleanup(manager.stop_listening)
+        # pylint: disable-next=import-outside-toplevel
+        from dasha.clipboard import CLIPBOARD
+
+        self.assertEqual(CLIPBOARD.text, "from the desktop")
 
 
 if __name__ == "__main__":

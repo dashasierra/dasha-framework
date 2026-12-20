@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 from unittest import mock
+import tempfile
 
 from dasha import install, registry, theme
 from dasha.client import ClientManager
@@ -953,6 +954,21 @@ class RemoveApplicationTests(Configuration):
         """An id that is not installed, or not an id at all."""
         with self.assertRaises(registry.ManifestError):
             install.remove_application("../outside")
+
+
+class SettingsGapTests(unittest.TestCase):
+    """The configuration dialog."""
+
+    def test_replacing_a_file_that_is_there(self) -> None:
+        """Asked about, and written when the answer is yes."""
+        manager = PresentationManager()
+        dialog = ConfigurationDialog(manager)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "settings.json")
+            path.write_text("old", encoding="utf-8")
+            with mock.patch.object(dialog, "ask", return_value="ok"):
+                self.assertTrue(dialog.write(path, "new", "Shortcuts"))
+            self.assertEqual(path.read_text(encoding="utf-8"), "new\n")
 
 
 if __name__ == "__main__":

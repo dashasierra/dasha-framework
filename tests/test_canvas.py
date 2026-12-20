@@ -1,10 +1,12 @@
 """Tests for Rect, Canvas and Style."""
 
 import unittest
+from unittest import mock
 
 from dasha.canvas import Canvas, Rect
 from dasha.style import BLUE, BRIGHT_WHITE, DEFAULT, Style
 from dasha.terminal import ansi
+from dasha import canvas as glyphs
 
 
 class RectTests(unittest.TestCase):
@@ -118,6 +120,23 @@ class StyleTests(unittest.TestCase):
         """Colours outside 0-255 are rejected."""
         with self.assertRaises(ValueError):
             Style(foreground=256).sgr()
+
+
+class CanvasEdgeTests(unittest.TestCase):
+    """Drawing."""
+
+    def test_a_full_cache_of_glyphs(self) -> None:
+        """Not added to."""
+        full = {str(number): str(number) for number in range(4096)}
+        with mock.patch.object(glyphs, "_shown_cache", full):
+            self.assertEqual(glyphs.shown("\u0400"), "\u0400")
+            self.assertNotIn("\u0400", full)
+
+    def test_rendering_after_a_change_of_height(self) -> None:
+        """Everything is drawn again."""
+        previous = Canvas(5, 4)
+        text = Canvas(5, 3).render(previous)
+        self.assertIsInstance(text, str)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 """Tests for atomic file writes."""
 
+# pylint: disable=protected-access
+
 import os
 import stat
 import tempfile
@@ -122,6 +124,27 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(registry.read_theme_setting(path), "dark")
             self.assertFalse(registry.read_animations_setting(path))
             self.assertEqual(os.listdir(folder), ["settings.toml"])
+
+
+class ConfigTests(unittest.TestCase):
+    """Reading and writing settings files."""
+
+    def test_only_ordinary_files_are_read(self) -> None:
+        """A device is refused, even where it opens."""
+        with self.assertRaises(config.ConfigError):
+            config._read_bytes(Path(os.devnull), None, True)
+
+    def test_a_failed_write_leaves_nothing_behind(self) -> None:
+        """The error is the write's, whatever happens to the temporary file."""
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder, "settings.json")
+            with (
+                mock.patch("os.replace", side_effect=OSError("no")),
+                mock.patch("os.unlink", side_effect=OSError("gone")),
+            ):
+                with self.assertRaises(OSError):
+                    config.write_atomically(target, "{}")
+            self.assertFalse(target.exists())
 
 
 if __name__ == "__main__":

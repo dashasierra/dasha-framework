@@ -278,5 +278,14 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("does not exist", err)
 
 
+class DialogKeysTests(unittest.TestCase):
+    """Keys that must stay."""
+
+    def test_a_dialog_must_be_answerable(self) -> None:
+        """Refused."""
+        with self.assertRaisesRegex(ShortcutsError, "answer a dialog"):
+            Shortcuts({"dialog_cancel": [], "press_button": []})
+
+
 if __name__ == "__main__":
     unittest.main()

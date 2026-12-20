@@ -1,6 +1,9 @@
 """Tests for menus and the menu bar."""
 
+# pylint: disable=protected-access
+
 import unittest
+from unittest import mock
 from functools import partial
 
 from dasha.border import SINGLE
@@ -445,6 +448,57 @@ class MenuBarTests(unittest.TestCase):
         self.assertTrue(self.menu_bar.is_open)
         self.menu_bar.set_menus([self.file])
         self.assertFalse(self.menu_bar.is_open)
+
+
+class MenuBarGapTests(unittest.TestCase):
+    """Keyboard and mouse handling, in the rarer cases."""
+
+    def setUp(self) -> None:
+        self.chosen: list[str] = []
+        self.sub = Menu("More", [MenuItem("&A", lambda: self.chosen.append("a"))])
+        self.file = Menu(
+            "&File",
+            [
+                MenuItem("&More", submenu=self.sub),
+                MenuItem("&Open", None),
+            ],
+        )
+        self.help = Menu("&Help", [MenuItem("&About", print)])
+        self.menu_bar = MenuBar()
+        self.menu_bar.set_menus([self.file, self.help])
+
+    def test_nothing_is_highlighted_when_closed(self) -> None:
+        """None."""
+        self.assertIsNone(self.menu_bar.highlighted)
+
+    def test_choosing_an_item_that_does_nothing(self) -> None:
+        """The menus stay open."""
+        self.menu_bar.open(0)
+        self.menu_bar.choose(self.file.items[1])
+        self.assertTrue(self.menu_bar.is_open)
+
+    def test_a_mnemonic_opens_another_menu_while_one_is_open(self) -> None:
+        """The other opens."""
+        self.menu_bar.open(0)
+        self.menu_bar.handle_key("alt+h")
+        self.assertIs(self.menu_bar.open_menu, self.help)
+
+    def test_hovering_over_an_item_whose_submenu_is_open(self) -> None:
+        """Left as it is."""
+        self.menu_bar.open(0)
+        self.menu_bar._hover(0, 0)
+        depth = len(self.menu_bar._levels)
+        self.assertEqual(depth, 2)
+        self.menu_bar._hover(0, 0)
+        self.assertEqual(len(self.menu_bar._levels), depth)
+
+    def test_releasing_on_an_item_with_a_submenu(self) -> None:
+        """Nothing is chosen."""
+        self.menu_bar.open(0)
+        with mock.patch.object(self.menu_bar, "_item_at", return_value=(0, 0)):
+            used = self.menu_bar.handle_mouse(MouseEvent("release", "left", 2, 3), 80)
+        self.assertTrue(used)
+        self.assertEqual(self.chosen, [])
 
 
 if __name__ == "__main__":

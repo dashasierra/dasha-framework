@@ -1,5 +1,8 @@
 """Tests for installing applications from the catalogue."""
 
+# pylint: disable=too-many-lines
+# pylint: disable=protected-access
+
 import copy
 import hashlib
 import io
@@ -956,3 +959,57 @@ class HelperTests(Store):
             with self.subTest(command), self.assertRaises(SystemExit) as stopped:
                 self.command(command, "--help")
             self.assertEqual(stopped.exception.code, 0)
+
+
+class PipTests(Store):
+    """Installing packages."""
+
+    def test_no_packages(self) -> None:
+        """Nothing is run."""
+        appstore._pip(Path("python"), [], print, True)
+        self.pip.assert_not_called()
+
+
+class EnvironmentTests(Store):
+    """Making environments."""
+
+    def test_no_python_to_make_it_with(self) -> None:
+        """Said."""
+        with mock.patch.object(install, "base_python", return_value="no Python found"):
+            with self.assertRaisesRegex(appstore.StoreError, "no Python found"):
+                appstore._environment(
+                    make_entry("pypi"), previous=None, python=None, quiet=True
+                )
+
+
+class UpdateGapTests(Store):
+    """Updating some of what is installed."""
+
+    def test_one_of_two(self) -> None:
+        """Only the one named is looked at."""
+        self.entries = [make_entry(), make_entry(id="other", name="Other")]
+        self.get("hello", "--yes")
+        self.get("other", "--yes")
+        self.entries = [
+            make_entry(version="2.0.0"),
+            make_entry(id="other", name="Other", version="2.0.0"),
+        ]
+        code, out, _ = self.command("update-apps", "hello", "--check")
+        self.assertEqual(code, 0)
+        self.assertIn("hello: 1.0.0 -> 2.0.0", out)
+        self.assertNotIn("other", out)
+
+
+class FailureGapTests(Store):
+    """When it goes wrong, with no files to keep."""
+
+    def test_a_manifest_that_cannot_be_written(self) -> None:
+        """The environment made for it goes too."""
+        self.entries = [make_entry("pypi")]
+        with mock.patch.object(registry, "write_manifest", side_effect=OSError("full")):
+            code, _, err = self.get("hello", "--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("full", err)
+        self.assertEqual(list((self.root / "apps").glob("*")), [])
+        self.assertEqual(list((self.root / "venvs").glob("*")), [])
+        self.assertEqual(receipts.read_receipts(), {})

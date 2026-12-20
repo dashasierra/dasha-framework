@@ -1,5 +1,7 @@
 """Tests for the cosmetic changes and colour themes."""
 
+# pylint: disable=protected-access
+
 import json
 import os
 import re
@@ -555,6 +557,39 @@ class CommandLineTests(ThemeIsolation):
         self.path.write_text(json.dumps(colours), encoding="utf-8")
         self.run_main("--monochrome", "--colours", str(self.path), "--key-test")
         self.assertEqual(theme.current_theme(), theme.MONOCHROME_THEME)
+
+
+class ThemeFileTests(unittest.TestCase):
+    """Themes that cannot be used."""
+
+    def test_colours_that_are_not_an_object(self) -> None:
+        """Said so."""
+        with self.assertRaisesRegex(theme.ThemeError, "must be an object of roles"):
+            theme.build_theme({"colours": ["red"]})
+
+    def test_roles_that_are_not_objects(self) -> None:
+        """Said so, for null and for others."""
+        role = next(iter(theme.ROLES))
+        with self.assertRaisesRegex(theme.ThemeError, "cannot be null"):
+            theme.build_theme({"colours": {role: None}})
+        with self.assertRaisesRegex(theme.ThemeError, "must be an object"):
+            theme.build_theme({"colours": {role: "red"}})
+
+    def test_a_theme_folder_that_cannot_be_listed(self) -> None:
+        """Only the built-in themes."""
+        with mock.patch.object(Path, "glob", side_effect=OSError):
+            self.assertEqual(theme.theme_names(Path("nowhere")), list(theme.BASES))
+
+    def test_a_colour_with_no_name(self) -> None:
+        """Its number."""
+        self.assertEqual(theme._colour_name(200), 200)
+
+    def test_a_role_that_is_not_a_style(self) -> None:
+        """Written as null."""
+        changed = dict(theme.DEFAULT_THEME)
+        changed["window.shadow"] = None
+        written = theme.theme_to_json(changed)
+        self.assertIn('"window.shadow": null', written)
 
 
 if __name__ == "__main__":
