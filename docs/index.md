@@ -35,7 +35,7 @@ on its own instead, and `dasha-desktop notepad` starts the desktop with it.
 
 Applications that other people have written can be found and installed from
 [the catalogue](catalogue.md), with `dasha search-apps` and `dasha get-app`, or
-Settings... → Applications → Browse... on the desktop.
+Config... → Applications → Browse... on the desktop.
 
 ## Writing an application
 
