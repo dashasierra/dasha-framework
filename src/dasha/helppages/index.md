@@ -11,7 +11,7 @@ Press **Tab** to move to a link below, and **Enter** to follow it.
 - [The keyboard](keyboard.md): the keys that work everywhere
 - [Applications](applications.md): starting them and switching between them
 - [Running a program](running.md): Run... in the system menu
-- [Settings](settings.md): colours, keys and everything else you can change
+- [Configuration](configuration.md): colours, keys and everything else you can change
 
 ## Getting around help
 

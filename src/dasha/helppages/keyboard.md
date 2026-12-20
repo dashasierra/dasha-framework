@@ -1,6 +1,6 @@
 # The keyboard
 
-Everything can be done from the keyboard. These are the keys as Dasha Desktop comes, and every one of them can be changed in [Settings](settings.md#shortcuts).
+Everything can be done from the keyboard. These are the keys as Dasha Desktop comes, and every one of them can be changed in [Configuration](configuration.md#shortcuts).
 
 ## On the desktop
 
