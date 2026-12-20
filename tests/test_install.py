@@ -1,6 +1,7 @@
 """Tests for installing and running applications."""
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -294,14 +295,10 @@ class VenvAndPipTests(Home):
         target = self.root / "venv"
         with redirect_stdout(StringIO()):
             with mock.patch("subprocess.run", side_effect=OSError("gone")):
-                problem = install._make_venv(  # pylint: disable=protected-access
-                    target, with_pip=False, python=["python"]
-                )
+                problem = install.make_venv(target, with_pip=False, python=["python"])
             self.assertIn("gone", str(problem))
             with mock.patch("subprocess.run", return_value=mock.Mock(returncode=1)):
-                problem = install._make_venv(  # pylint: disable=protected-access
-                    target, with_pip=True, python=["python"]
-                )
+                problem = install.make_venv(target, with_pip=True, python=["python"])
         self.assertEqual(problem, f"cannot make a virtual environment in {target}")
 
     def plant(self, *modules: str) -> Path:
@@ -328,7 +325,7 @@ class VenvAndPipTests(Home):
         folder = self.plant("venv", "importlib")
         python = [sys.executable]
         with redirect_stdout(StringIO()):
-            problem = install._make_venv(  # pylint: disable=protected-access
+            problem = install.make_venv(
                 self.root / "made", with_pip=False, python=python
             )
         self.assertIsNone(problem)
@@ -339,7 +336,7 @@ class VenvAndPipTests(Home):
 
     def test_install_app_says_the_venv_failed(self) -> None:
         """install-app says why it made no venv, and installs nothing."""
-        with mock.patch.object(install, "_make_venv", return_value="no room"):
+        with mock.patch.object(install, "make_venv", return_value="no room"):
             code, _, err = self.command(
                 "install-app", str(self.script), "--create-venv"
             )
@@ -379,6 +376,41 @@ class VenvAndPipTests(Home):
             )
         self.assertEqual((code, "pip broke" in err), (1, True))
         self.assertFalse((self.root / "apps").exists())
+
+    def test_a_quiet_environment(self) -> None:
+        """Nothing is said, and the program's output and input are kept."""
+        out = StringIO()
+        with (
+            redirect_stdout(out),
+            mock.patch(
+                "subprocess.run", return_value=mock.Mock(returncode=0)
+            ) as spawned,
+        ):
+            problem = install.make_venv(
+                self.root / "q", with_pip=True, python=["python"], quiet=True
+            )
+        self.assertIsNone(problem)
+        self.assertEqual(out.getvalue(), "")
+        self.assertTrue(spawned.call_args.kwargs["capture_output"])
+        self.assertEqual(spawned.call_args.kwargs["stdin"], subprocess.DEVNULL)
+        with (
+            redirect_stdout(out),
+            mock.patch(
+                "subprocess.run", return_value=mock.Mock(returncode=0)
+            ) as spawned,
+        ):
+            install.make_venv(self.root / "q", with_pip=True, python=["python"])
+        self.assertIn("Making a virtual environment", out.getvalue())
+        self.assertNotIn("capture_output", spawned.call_args.kwargs)
+
+    def test_looking_for_a_module_prints_nothing(self) -> None:
+        """What the other Python says as it looks stays out of the terminal."""
+        with mock.patch(
+            "subprocess.run", return_value=mock.Mock(returncode=0)
+        ) as spawned:
+            install.module_found("json", Path("python"))
+        self.assertTrue(spawned.call_args.kwargs["capture_output"])
+        self.assertEqual(spawned.call_args.kwargs["stdin"], subprocess.DEVNULL)
 
     def test_module_found(self) -> None:
         """A module, here or in another Python; names that are none."""
