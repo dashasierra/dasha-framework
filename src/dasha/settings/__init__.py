@@ -7,7 +7,7 @@ from dasha import registry, theme
 from dasha.canvas import Rect
 from dasha.config import write_atomically
 from dasha.dialog import Dialog, confirm, information
-from dasha.settings.applications import ApplicationsPage, InstallDialog
+from dasha.settings.applications import ApplicationsPage, EditDialog, InstallDialog
 from dasha.settings.appearance import AppearancePage
 from dasha.settings.colours import ColourDialog
 from dasha.settings.keys import KeyDialog, ShortcutsPage
@@ -34,6 +34,7 @@ __all__ = [
     "AppearancePage",
     "ColourDialog",
     "DesktopPage",
+    "EditDialog",
     "InstallDialog",
     "KeyDialog",
     "SettingsDialog",
