@@ -28,6 +28,11 @@ terminal directly.
   the installed applications. It saves to the same files.
 - A command prompt (Alt+F12) for running commands without shutting
   Dasha Framework down: your own shell, until you type `exit`.
+- A catalogue of applications to install, kept in a public GitHub
+  repository ([dasha-apps](https://github.com/dashasierra/dasha-apps)) so that
+  nobody has to run a server: browse it in Settings... or with `dasha search-apps`,
+  and install and update with one command. Each entry is pinned to exactly what
+  was reviewed, and you can add catalogues of your own.
 
 **For applications**
 
@@ -143,6 +148,31 @@ would:
 ```bash
 dasha notepad
 ```
+
+### Finding more applications
+
+The catalogue lists applications that can be installed with their own virtual
+environments, if they need packages. From Settings... → Applications →
+**Browse...** on the desktop, or from a command prompt:
+
+```bash
+dasha search-apps
+```
+
+```bash
+dasha get-app notepad
+```
+
+```bash
+dasha update-apps --check
+```
+
+`get-app` says where an application's code comes from and asks before it
+installs anything, as installing runs the application's code. Catalogues of other
+people can be added with `dasha add-catalogue NAME URL` (or Settings... →
+Applications → **Catalogues...**); add only ones you trust. See
+[the catalogue](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/catalogue.md)
+for how it works and how to run your own.
 
 ## Writing an application
 
