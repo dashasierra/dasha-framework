@@ -1,6 +1,6 @@
-"""Tests for the Settings dialog."""
+"""Tests for the Configuration dialog."""
 
-# Settings... runs other dialogs (file dialogs, questions, a key to press)
+# Config... runs other dialogs (file dialogs, questions, a key to press)
 # through its manager, so these tests answer them from a script.
 # pylint: disable=protected-access
 
@@ -22,12 +22,12 @@ from dasha.settings import (
     ColourDialog,
     InstallDialog,
     KeyDialog,
-    SettingsDialog,
+    ConfigurationDialog,
 )
 from dasha.shortcuts import DEFAULTS, Shortcuts
 from dasha.style import RED, Rgb, Style
 from dasha.terminal import Terminal
-from dasha.widgets import Button, ComboBox, ListBox
+from dasha.widgets import Button, ComboBox, Label, ListBox
 from tests.support import hosted, isolated_home, pipe, without_styles
 from tests.test_hosting import WELCOME, drain, of_type
 from tests.test_manager import FakeTerminal
@@ -94,7 +94,7 @@ def answered(result: str) -> Answer:
     return lambda dialog: result
 
 
-class Settings(unittest.TestCase):
+class Configuration(unittest.TestCase):
     """A desktop whose settings files are in an empty folder."""
 
     def setUp(self) -> None:
@@ -106,9 +106,9 @@ class Settings(unittest.TestCase):
         self.manager.themes_folder = self.home / "themes"
         self.manager.handle_resize(80, 24)
 
-    def dialog(self) -> SettingsDialog:
-        """Settings..., as it opens."""
-        return SettingsDialog(self.manager)
+    def dialog(self) -> ConfigurationDialog:
+        """Config..., as it opens."""
+        return ConfigurationDialog(self.manager)
 
     def settings(self) -> str:
         """What ``settings.toml`` holds."""
@@ -116,29 +116,41 @@ class Settings(unittest.TestCase):
         return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-class OpeningTests(Settings):
-    """Settings... in the system menu."""
+class OpeningTests(Configuration):
+    """Config... in the system menu."""
 
     def test_in_the_system_menu(self) -> None:
-        """Below About, opening the dialog."""
+        """First on the menu, opening the dialog."""
         labels = [item.label for item in self.manager.system_menu.items]
-        self.assertEqual(labels[:2], ["&About", "S&ettings..."])
-        item = self.manager.system_menu.items[1]
+        self.assertEqual(labels[0], "&Config...")
+        item = self.manager.system_menu.items[0]
         assert item.action is not None
         self.manager.answers = [answered("cancel")]
         with mock.patch.object(Answering, "can_show_dialogs", True):
             item.action()
-        self.assertEqual(self.manager.asked, ["Settings"])
+        self.assertEqual(self.manager.asked, ["Configuration"])
+
+    def test_title_and_tabs(self) -> None:
+        """It is called Configuration, with Theme and Behaviour tabs."""
+        dialog = self.dialog()
+        self.assertEqual(dialog.title, "Configuration")
+        self.assertEqual(
+            [page.label for page in dialog.tabs.pages],
+            ["&Theme", "&Shortcuts", "&Behaviour", "Appl&ications"],
+        )
+        behaviour = dialog.tabs.pages[2]
+        texts = [w.text for w in behaviour.children if isinstance(w, Label)]
+        self.assertIn("Display Colour Depth", texts)
 
     def test_from_the_keyboard(self) -> None:
         """From the keyboard."""
         manager = PresentationManager()
         manager.settings_path = self.manager.settings_path
-        keys = ["\x1b[21~", "e", "\x1b[6;5~", "\x1b", "", "\x11", "\r"]
+        keys = ["\x1b[21~", "c", "\x1b[6;5~", "\x1b", "", "\x11", "\r"]
         terminal = FakeTerminal(keys, sizes=[(80, 24)])
         manager.run(cast(Terminal, terminal))
         shown = without_styles(terminal.output.getvalue())
-        self.assertIn("Settings", shown)
+        self.assertIn("Configuration", shown)
         self.assertIn("Theme", shown)
         self.assertIn("Action", shown)  # the Shortcuts page's heading
         self.assertEqual(terminal.inputs, [])
@@ -151,7 +163,7 @@ class OpeningTests(Settings):
         self.assertLessEqual(dialog.rect.width, 80)
 
 
-class DoubleClickTests(Settings):
+class DoubleClickTests(Configuration):
     """Double-clicks in lists."""
 
     def test_the_lists_keep_it_open(self) -> None:
@@ -175,7 +187,7 @@ class DoubleClickTests(Settings):
         self.assertIsNone(dialog.result)
 
 
-class AppearanceTests(Settings):
+class ThemeTests(Configuration):
     """The theme, and the colours of each part of the screen."""
 
     def test_a_theme_shows_at_once(self) -> None:
@@ -204,41 +216,41 @@ class AppearanceTests(Settings):
     def test_a_colour_changed(self) -> None:
         """A colour changed."""
         dialog = self.dialog()
-        dialog.appearance.roles.move_to(list(theme.ROLES).index("window.body"))
+        dialog.theme.roles.move_to(list(theme.ROLES).index("window.body"))
         choose(dialog, "foreground", "red")
         style = theme.current_theme()["window.body"]
         assert isinstance(style, Style)
         self.assertEqual(style.foreground, RED)
-        self.assertIn("Changed", dialog.appearance.note.text)
+        self.assertIn("Changed", dialog.theme.note.text)
         press(dialog, "apply")
         saved = json.loads(self.home.joinpath("colours.json").read_text("utf-8"))
         self.assertEqual(saved["colours"]["window.body"]["foreground"], "red")
         self.assertIsNone(registry.read_theme_setting(self.manager.settings_path))
         self.assertIsNone(self.manager.theme_name)
-        self.assertEqual(dialog.appearance.theme_box.selected_item, "Colours file")
+        self.assertEqual(dialog.theme.theme_box.selected_item, "Colours file")
 
     def test_no_shadow(self) -> None:
         """Only a shadow can be turned off."""
         dialog = self.dialog()
         roles = list(theme.ROLES)
-        dialog.appearance.roles.move_to(roles.index("desktop"))
-        self.assertFalse(dialog.appearance.no_shadow.is_enabled(0))
-        dialog.appearance.roles.move_to(roles.index("window.shadow"))
-        dialog.appearance.no_shadow.press(0)
+        dialog.theme.roles.move_to(roles.index("desktop"))
+        self.assertFalse(dialog.theme.no_shadow.is_enabled(0))
+        dialog.theme.roles.move_to(roles.index("window.shadow"))
+        dialog.theme.no_shadow.press(0)
         self.assertIsNone(theme.current_theme()["window.shadow"])
 
     def test_save_as_a_theme(self) -> None:
         """Saved in the themes folder, it is offered, and chosen, by name."""
         dialog = self.dialog()
-        dialog.appearance.roles.move_to(list(theme.ROLES).index("desktop"))
+        dialog.theme.roles.move_to(list(theme.ROLES).index("desktop"))
         choose(dialog, "background", "blue")
         path = self.home / "themes" / "ocean.json"
         self.manager.answers = [file_chosen(path)]
         press(dialog, "save_theme")
         self.assertTrue(path.exists())
-        self.assertEqual(dialog.appearance.choice, "ocean")
-        self.assertFalse(dialog.appearance.edited)
-        self.assertIn("ocean", dialog.appearance.theme_box.items)
+        self.assertEqual(dialog.theme.choice, "ocean")
+        self.assertFalse(dialog.theme.edited)
+        self.assertIn("ocean", dialog.theme.theme_box.items)
 
     def test_load_a_theme(self) -> None:
         """Load a theme."""
@@ -248,7 +260,7 @@ class AppearanceTests(Settings):
         self.manager.answers = [file_chosen(path)]
         press(dialog, "load_theme")
         self.assertEqual(theme.current_theme(), theme.DARK_THEME)
-        self.assertTrue(dialog.appearance.edited)
+        self.assertTrue(dialog.theme.edited)
 
     def test_a_theme_that_cannot_be_used(self) -> None:
         """Said, and the colours stay as they were."""
@@ -262,7 +274,7 @@ class AppearanceTests(Settings):
         self.assertEqual(theme.current_theme(), before)
 
 
-class AppearanceProblemTests(Settings):
+class ThemeProblemTests(Configuration):
     """The colours file, themes that cannot be used, and files that cannot
     be written."""
 
@@ -274,13 +286,13 @@ class AppearanceProblemTests(Settings):
         dialog = self.dialog()
         choose(dialog, "theme", "Colours file")
         self.assertEqual(theme.current_theme(), theme.DARK_THEME)
-        self.assertIsNone(dialog.appearance.choice)
+        self.assertIsNone(dialog.theme.choice)
 
     def test_a_theme_set_some_other_way_is_listed(self) -> None:
         """A theme in use but not in the folder is still offered."""
         self.manager.theme_name = "borrowed"
         dialog = self.dialog()
-        self.assertEqual(dialog.appearance.theme_box.selected_item, "borrowed")
+        self.assertEqual(dialog.theme.theme_box.selected_item, "borrowed")
 
     def test_a_broken_theme_in_the_folder(self) -> None:
         """Choosing it says why, and the colours stay as they were."""
@@ -293,7 +305,7 @@ class AppearanceProblemTests(Settings):
         choose(dialog, "theme", "broken")
         self.assertEqual(self.manager.asked, ["Themes"])
         self.assertEqual(theme.current_theme(), before)
-        self.assertEqual(dialog.appearance.theme_box.selected_item, "Default")
+        self.assertEqual(dialog.theme.theme_box.selected_item, "Default")
 
     def test_load_and_save_as_cancelled(self) -> None:
         """Cancelling either file dialog changes nothing."""
@@ -302,7 +314,7 @@ class AppearanceProblemTests(Settings):
         press(dialog, "load_theme")
         press(dialog, "save_theme")
         self.assertEqual(self.manager.asked, ["Load a theme", "Save the theme as"])
-        self.assertFalse(dialog.appearance.edited)
+        self.assertFalse(dialog.theme.edited)
         self.assertEqual(list(self.home.joinpath("themes").iterdir()), [])
 
     def test_save_as_adds_the_suffix(self) -> None:
@@ -311,7 +323,7 @@ class AppearanceProblemTests(Settings):
         self.manager.answers = [file_chosen(self.home / "themes" / "plain")]
         press(dialog, "save_theme")
         self.assertTrue(self.home.joinpath("themes", "plain.json").exists())
-        self.assertEqual(dialog.appearance.choice, "plain")
+        self.assertEqual(dialog.theme.choice, "plain")
 
     def test_save_as_where_nothing_can_be_written(self) -> None:
         """A themes folder that cannot be made offers the home folder; a
@@ -332,23 +344,23 @@ class AppearanceProblemTests(Settings):
         press(dialog, "save_theme")
         self.assertEqual(offered, [str(Path.home())])
         self.assertEqual(self.manager.asked, ["Save the theme as", "Themes"])
-        self.assertEqual(dialog.appearance.choice, "default")
+        self.assertEqual(dialog.theme.choice, "default")
 
     def test_button_shadow_shape(self) -> None:
         """A shape chosen is shown at once, as an edit."""
         dialog = self.dialog()
         choose(dialog, "button_shadow", "outline")
         self.assertEqual(theme.current_theme()["button_shadow"], "outline")
-        self.assertTrue(dialog.appearance.edited)
-        with mock.patch.object(dialog.appearance, "_changed") as changed:
-            dialog.appearance._shape_chosen(dialog.appearance.shadow_shape)
+        self.assertTrue(dialog.theme.edited)
+        with mock.patch.object(dialog.theme, "_changed") as changed:
+            dialog.theme._shape_chosen(dialog.theme.shadow_shape)
         changed.assert_not_called()
 
     def test_an_edit_that_changes_nothing(self) -> None:
         """Setting a role to the style it has is no edit."""
         dialog = self.dialog()
-        dialog.appearance._edit(None)
-        self.assertFalse(dialog.appearance.edited)
+        dialog.theme._edit(None)
+        self.assertFalse(dialog.theme.edited)
 
     def test_colours_that_cannot_be_kept(self) -> None:
         """A colours file that cannot be written is said; Apply fails."""
@@ -358,9 +370,9 @@ class AppearanceProblemTests(Settings):
         dialog = self.dialog()
         choose(dialog, "foreground", "red")
         self.manager.answers = [answered("ok")]
-        self.assertFalse(dialog.appearance.save())
+        self.assertFalse(dialog.theme.save())
         self.assertEqual(self.manager.asked, ["Themes"])
-        self.assertTrue(dialog.appearance.edited)
+        self.assertTrue(dialog.theme.edited)
 
     def test_a_theme_that_cannot_be_remembered(self) -> None:
         """A settings file that cannot be written is said; Apply fails."""
@@ -370,15 +382,15 @@ class AppearanceProblemTests(Settings):
         with mock.patch.object(
             registry, "save_theme_setting", side_effect=OSError("read-only")
         ):
-            self.assertFalse(dialog.appearance.save())
+            self.assertFalse(dialog.theme.save())
         self.assertEqual(self.manager.asked, ["Themes"])
-        self.assertEqual(dialog.appearance._saved_choice, "default")
+        self.assertEqual(dialog.theme._saved_choice, "default")
 
 
-class ShortcutsTests(Settings):
+class ShortcutsTests(Configuration):
     """The keys of every action."""
 
-    def select(self, dialog: SettingsDialog, action: str) -> None:
+    def select(self, dialog: ConfigurationDialog, action: str) -> None:
         """Highlight an action.
 
         :param dialog: The settings dialog.
@@ -489,7 +501,7 @@ class ShortcutsTests(Settings):
         self.assertNotIn("running_applications", message["shortcuts"])
 
 
-class CustomColourTests(Settings):
+class CustomColourTests(Configuration):
     """Custom... in the foreground and background boxes: an RGB colour."""
 
     def body(self) -> Style:
@@ -501,7 +513,7 @@ class CustomColourTests(Settings):
     def test_a_custom_colour(self) -> None:
         """A custom colour."""
         dialog = self.dialog()
-        dialog.appearance.roles.move_to(list(theme.ROLES).index("window.body"))
+        dialog.theme.roles.move_to(list(theme.ROLES).index("window.body"))
 
         def typed(asked: Dialog) -> str:
             assert isinstance(asked, ColourDialog)
@@ -515,7 +527,7 @@ class CustomColourTests(Settings):
         choose(dialog, "background", "Custom...")
         self.assertEqual(self.manager.asked, ["Custom colour"])
         self.assertEqual(self.body().background, Rgb(255, 136, 0))
-        box = dialog.appearance.background
+        box = dialog.theme.background
         self.assertEqual(box.selected_item, "#ff8800")
         self.assertEqual(box.items[-1], "Custom...")
         press(dialog, "ok")
@@ -526,13 +538,13 @@ class CustomColourTests(Settings):
         """Cancel leaves the colour as it was."""
         dialog = self.dialog()
         before = self.body()
-        dialog.appearance.roles.move_to(list(theme.ROLES).index("window.body"))
-        shown = dialog.appearance.foreground.selected_item
+        dialog.theme.roles.move_to(list(theme.ROLES).index("window.body"))
+        shown = dialog.theme.foreground.selected_item
         self.manager.answers = [answered("cancel")]
         choose(dialog, "foreground", "Custom...")
         self.assertEqual(self.body(), before)
-        self.assertEqual(dialog.appearance.foreground.selected_item, shown)
-        self.assertFalse(dialog.appearance.edited)
+        self.assertEqual(dialog.theme.foreground.selected_item, shown)
+        self.assertFalse(dialog.theme.edited)
 
     def test_the_parts_set_the_text(self) -> None:
         """The parts set the text."""
@@ -547,7 +559,7 @@ class CustomColourTests(Settings):
         self.assertIn("six digits", asked.problem.text)
 
 
-class DesktopTests(Settings):
+class BehaviourTests(Configuration):
     """Animations, and the applications to start with the desktop."""
 
     def setUp(self) -> None:
@@ -563,7 +575,7 @@ class DesktopTests(Settings):
         """On or off at once; OK keeps the choice."""
         self.manager.animations = True
         dialog = self.dialog()
-        dialog.desktop.animations.set(False)
+        dialog.behaviour.animations.set(False)
         self.assertFalse(self.manager.animations)
         press(dialog, "ok")
         self.assertIn("animations = false", self.settings())
@@ -571,22 +583,22 @@ class DesktopTests(Settings):
     def test_autostart(self) -> None:
         """The applications chosen start with the desktop next time."""
         dialog = self.dialog()
-        self.assertEqual(dialog.desktop.autostart.items, ["Demo", "Notepad"])
-        dialog.desktop.autostart.toggle(1)
+        self.assertEqual(dialog.behaviour.autostart.items, ["Demo", "Notepad"])
+        dialog.behaviour.autostart.toggle(1)
         press(dialog, "ok")
         self.assertEqual(
             registry.read_autostart(self.manager.settings_path), ["notepad"]
         )
         dialog = self.dialog()
-        self.assertEqual(dialog.desktop.chosen, ["notepad"])
-        dialog.desktop.autostart.toggle(1)
+        self.assertEqual(dialog.behaviour.chosen, ["notepad"])
+        dialog.behaviour.autostart.toggle(1)
         press(dialog, "ok")
         self.assertNotIn("autostart", self.settings())
 
     def test_colour_depth(self) -> None:
         """Colour depth."""
         dialog = self.dialog()
-        self.assertEqual(dialog.desktop.depth.selected_item, "Automatic")
+        self.assertEqual(dialog.behaviour.depth.selected_item, "Automatic")
         choose(dialog, "colour_depth", "16 colours (CGA)")
         self.assertEqual(self.manager.colour_depth, "16")
         self.assertEqual(Style(foreground=200).sgr(), "\x1b[0;95m")
@@ -604,28 +616,28 @@ class DesktopTests(Settings):
     def test_escape_wait(self) -> None:
         """Escape wait."""
         dialog = self.dialog()
-        self.assertEqual(dialog.desktop.escape_wait.value, 100)
-        dialog.desktop.escape_wait.set(300)
+        self.assertEqual(dialog.behaviour.escape_wait.value, 100)
+        dialog.behaviour.escape_wait.set(300)
         self.assertEqual(self.manager.escape_timeout, 0.3)
         dialog.cancel()
         self.assertEqual(self.manager.escape_timeout, 0.1)
         self.assertEqual(self.settings(), "")
         dialog = self.dialog()
-        dialog.desktop.escape_wait.set(300)
+        dialog.behaviour.escape_wait.set(300)
         press(dialog, "ok")
         self.assertIn("escape_timeout = 300", self.settings())
 
     def test_show_the_mouse(self) -> None:
         """Show the mouse."""
         dialog = self.dialog()
-        self.assertFalse(dialog.desktop.show_mouse.on)
-        dialog.desktop.show_mouse.set(True)
+        self.assertFalse(dialog.behaviour.show_mouse.on)
+        dialog.behaviour.show_mouse.set(True)
         self.assertTrue(self.manager.show_mouse)
         dialog.cancel()
         self.assertFalse(self.manager.show_mouse)
         self.assertEqual(self.settings(), "")
         dialog = self.dialog()
-        dialog.desktop.show_mouse.set(True)
+        dialog.behaviour.show_mouse.set(True)
         press(dialog, "ok")
         self.assertIn("show_mouse = true", self.settings())
 
@@ -635,11 +647,11 @@ class DesktopTests(Settings):
         self.assertFalse(self.manager.settings_path.exists())
 
 
-class ApplicationsTests(Settings):
+class ApplicationsTests(Configuration):
     """Installing and uninstalling, at once."""
 
     def install(
-        self, dialog: SettingsDialog, script: Path, name: str, *then: Answer
+        self, dialog: ConfigurationDialog, script: Path, name: str, *then: Answer
     ) -> None:
         """Install a script through Install.
 
@@ -673,7 +685,7 @@ class ApplicationsTests(Settings):
         self.assertEqual(
             dialog.applications.table.data[0][:3], ["snake", "Snake", "Games"]
         )
-        self.assertEqual(dialog.desktop.autostart.items, ["Snake"])
+        self.assertEqual(dialog.behaviour.autostart.items, ["Snake"])
         self.manager.answers = [answered("uninstall")]
         press(dialog, "uninstall")
         self.assertFalse(manifest.exists())
@@ -721,10 +733,10 @@ class ApplicationsTests(Settings):
         self.assertNotIn("desktop", self.manager.registry)
 
 
-class ApplicationProblemTests(Settings):
+class ApplicationProblemTests(Configuration):
     """Installing and uninstalling that is cancelled or fails."""
 
-    def snake(self, dialog: SettingsDialog, *then: Answer) -> None:
+    def snake(self, dialog: ConfigurationDialog, *then: Answer) -> None:
         """Install a script called Snake through Install.
 
         :param dialog: The settings dialog.
@@ -814,7 +826,7 @@ class ApplicationProblemTests(Settings):
         self.assertEqual(offered, ["uninstall", "venv", "cancel"])
 
 
-class SettingsProblemTests(Settings):
+class SettingsProblemTests(Configuration):
     """Settings that cannot be read, kept or loaded, and files replaced."""
 
     def test_an_autostart_setting_that_cannot_be_read(self) -> None:
@@ -823,18 +835,18 @@ class SettingsProblemTests(Settings):
             registry, "read_autostart", side_effect=registry.ManifestError("bad")
         ):
             dialog = self.dialog()
-        self.assertEqual(dialog.desktop.chosen, [])
+        self.assertEqual(dialog.behaviour.chosen, [])
 
     def test_desktop_settings_that_cannot_be_saved(self) -> None:
         """A settings file that cannot be written is said; OK stays open."""
         dialog = self.dialog()
-        dialog.desktop.escape_wait.set(300)
+        dialog.behaviour.escape_wait.set(300)
         self.manager.answers = [answered("ok")]
         with mock.patch.object(
             registry, "save_escape_timeout_setting", side_effect=OSError("read-only")
         ):
             press(dialog, "ok")
-        self.assertEqual(self.manager.asked, ["Settings"])
+        self.assertEqual(self.manager.asked, ["Configuration"])
         self.assertIsNone(dialog.result)
 
     def test_replacing_a_file_is_asked_first(self) -> None:
@@ -889,7 +901,7 @@ class SettingsProblemTests(Settings):
         self.assertEqual(asked.result, "cancel")
 
 
-class RemoveApplicationTests(Settings):
+class RemoveApplicationTests(Configuration):
     """install.remove_application, shared with dasha uninstall-app."""
 
     def test_unknown(self) -> None:

@@ -14,7 +14,7 @@ from dasha import appstore, browse, catalogue, catalogues, receipts, registry
 from dasha.browse import BrowseDialog
 from dasha.catalogue import Catalogue, CatalogueEntry
 from dasha.manager import PresentationManager
-from dasha.settings import SettingsDialog
+from dasha.settings import ConfigurationDialog
 from dasha.style import BLACK, BRIGHT_GREEN, Style
 from dasha.terminal import Terminal
 from dasha.widgets import TextArea
@@ -490,7 +490,7 @@ class ThreadTests(unittest.TestCase):
         self.assertIsInstance(found[0], ZeroDivisionError)
 
 
-class FromSettings(Store):
+class FromConfiguration(Store):
     """Browse... on the Applications page."""
 
     def setUp(self) -> None:
@@ -507,7 +507,7 @@ class FromSettings(Store):
 
     def test_installing_offers_it_at_once(self) -> None:
         """It is in the list, and in the Applications menu."""
-        dialog = SettingsDialog(self.desktop)
+        dialog = ConfigurationDialog(self.desktop)
 
         def browsing(asked: Any) -> str:
             assert isinstance(asked, BrowseDialog)
@@ -524,14 +524,14 @@ class FromSettings(Store):
 
     def test_nothing_chosen(self) -> None:
         """Closing it changes nothing."""
-        dialog = SettingsDialog(self.desktop)
+        dialog = ConfigurationDialog(self.desktop)
         self.desktop.answers = [answered("cancel")]
         press(dialog, "browse")
         self.assertEqual(dialog.applications.table.data, [])
 
     def test_a_manifest_that_went_missing(self) -> None:
         """An application that is not there is not offered."""
-        dialog = SettingsDialog(self.desktop)
+        dialog = ConfigurationDialog(self.desktop)
         dialog.applications._installed("ghost")
         self.assertNotIn("ghost", self.desktop.registry)
 

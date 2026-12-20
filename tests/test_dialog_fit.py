@@ -11,7 +11,7 @@ from dasha.dialog import (
     question,
 )
 from dasha.registry import AppEntry
-from dasha.settings import EditDialog, SettingsDialog
+from dasha.settings import EditDialog, ConfigurationDialog
 from dasha.widgets import Label
 from dasha.settings.cataloguelist import AddCatalogueDialog
 from tests.test_browse import Browsing
@@ -167,8 +167,8 @@ class Editing(Fits):
                 )
 
 
-class Settings(Cataloguing, Fits):
-    """Every page of Settings is checked, shown or not."""
+class Configuration(Cataloguing, Fits):
+    """Every page of Configuration is checked, shown or not."""
 
     def test_settings(self) -> None:
         """Fits its frame."""
@@ -176,11 +176,11 @@ class Settings(Cataloguing, Fits):
         self.desktop.colours_path = self.root / "colours.json"
         self.desktop.shortcuts_path = self.root / "shortcuts.json"
         self.desktop.themes_folder = self.root / "themes"
-        self.assert_fits(SettingsDialog(self.desktop))
+        self.assert_fits(ConfigurationDialog(self.desktop))
 
     def test_the_applications_page_needs_no_scrolling(self) -> None:
         """Its row of buttons is no wider than the page."""
         self.desktop.settings_path = self.root / "settings.toml"
-        dialog = SettingsDialog(self.desktop)
+        dialog = ConfigurationDialog(self.desktop)
         dialog.tabs.select(3)
         self.assert_fits(dialog)

@@ -30,9 +30,10 @@ from dasha.help import (
 )
 from dasha.__main__ import _desktop
 from dasha.manager import PresentationManager
+from dasha.menu import MenuItem
 from dasha.markdown import lay_out, parse
 from dasha.protocol import send
-from dasha.settings import SettingsDialog
+from dasha.settings import ConfigurationDialog
 from dasha.shortcuts import DEFAULTS, DESCRIPTIONS, Shortcuts
 from dasha.style import CYAN, Style
 from dasha.terminal import Terminal
@@ -1142,6 +1143,24 @@ class DialogTests(PagesCase):
         self.assertEqual(self.seen, [])
 
 
+def help_items(manager: PresentationManager) -> list[MenuItem]:
+    """The items of the system menu's Help submenu.
+
+    :param manager: The desktop.
+    """
+    item = next(i for i in manager.system_menu.items if i.label == "&Help")
+    assert item.submenu is not None
+    return item.submenu.items
+
+
+def help_labels(manager: PresentationManager) -> list[str]:
+    """The labels of the system menu's Help submenu.
+
+    :param manager: The desktop.
+    """
+    return [item.label for item in help_items(manager)]
+
+
 class DesktopHelpTests(PagesCase):
     """Dasha Framework's own help."""
 
@@ -1159,8 +1178,7 @@ class DesktopHelpTests(PagesCase):
         """Off unless asked for."""
         manager = PresentationManager()
         self.assertIsNone(manager.help_folder)
-        labels = [item.label for item in manager.system_menu.items]
-        self.assertNotIn("&Help", labels)
+        self.assertEqual(help_labels(manager), ["&About"])
         manager.handle_event("f1")
         self.assertEqual(manager.windows, ())
 
@@ -1227,7 +1245,8 @@ class DesktopHelpTests(PagesCase):
         manager = PresentationManager()
         manager.use_own_help()
         self.assertEqual(manager.help_folder, DESKTOP_PAGES)
-        item = next(i for i in manager.system_menu.items if i.label == "&Help")
+        self.assertEqual(help_labels(manager), ["&About", "&Contents"])
+        item = next(i for i in help_items(manager) if i.label == "&Contents")
         assert item.action is not None
         item.action()
         window = manager.windows[-1]
@@ -1238,14 +1257,22 @@ class DesktopHelpTests(PagesCase):
         """The system menu does not take the help key."""
         manager = PresentationManager()
         manager.use_own_help()
-        item = next(i for i in manager.system_menu.items if i.label == "&Help")
-        self.assertEqual(item.shortcut, "")
+        item = next(i for i in help_items(manager) if i.label == "&Contents")
+        self.assertEqual(item.shortcut, "F1")  # shown, not handled by the menu
         application = manager.launch(_Helpful(self.folder))
         manager.handle_event("f1")
         window = manager.windows[-1]
         assert isinstance(window, HelpWindow)
         self.assertIs(window.application, application)
         self.assertEqual(window.view.topic, "user_name")
+
+    def test_the_shown_key_follows_the_shortcuts(self) -> None:
+        """Contents shows the help key, whichever it is."""
+        manager = PresentationManager()
+        manager.use_own_help()
+        manager.set_shortcuts(Shortcuts({"help": ["ctrl+h"]}))
+        item = next(i for i in help_items(manager) if i.label == "&Contents")
+        self.assertEqual(item.shortcut, "Ctrl+H")
 
     def test_the_system_menu_item_on_an_application_with_no_help(self) -> None:
         """F1 does nothing there, though the desktop has help of its own."""
@@ -1263,13 +1290,13 @@ class DesktopHelpTests(PagesCase):
         alone = _desktop(None, [], processes=False, alone=True)
         self.assertIsNone(alone.help_folder)
 
-    def test_settings_have_topics(self) -> None:
-        """Settings have topics."""
+    def test_configuration_has_topics(self) -> None:
+        """Configuration has topics."""
         isolated_home(self)
-        dialog = SettingsDialog(PresentationManager())
-        self.assertEqual(help_topic_of(dialog), "settings#appearance")
+        dialog = ConfigurationDialog(PresentationManager())
+        self.assertEqual(help_topic_of(dialog), "configuration#theme")
         dialog.tabs.select(2)
-        self.assertEqual(help_topic_of(dialog), "settings#desktop")
+        self.assertEqual(help_topic_of(dialog), "configuration#behaviour")
 
 
 class ShippedPagesTests(unittest.TestCase):
@@ -1284,11 +1311,11 @@ class ShippedPagesTests(unittest.TestCase):
             self.book.topics(),
             [
                 "applications",
+                "configuration",
                 "index",
                 "keyboard",
                 "menus",
                 "running",
-                "settings",
                 "windows",
             ],
         )
@@ -1307,8 +1334,8 @@ class ShippedPagesTests(unittest.TestCase):
 
     def test_the_topics_that_dialogs_name_are_there(self) -> None:
         """The topics that dialogs name are there."""
-        anchors = lay_out(parse(self.book.page("settings")), 60).anchors
-        for slug in ("appearance", "shortcuts", "desktop", "applications"):
+        anchors = lay_out(parse(self.book.page("configuration")), 60).anchors
+        for slug in ("theme", "shortcuts", "behaviour", "applications"):
             self.assertIn(slug, anchors)
         self.assertIsNotNone(self.book.read("running"))
 
