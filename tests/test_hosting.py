@@ -655,6 +655,33 @@ class DesktopSideTests(DesktopCase):
         self.assertFalse(self.server.outside_press(MouseEvent("press", "left", 3, 3)))
         self.assertEqual(drain(self.app_end), [{"type": "outside", "id": 1}])
 
+    def test_a_waiting_popup_is_told_where_the_mouse_is(self) -> None:
+        """Mouse movement goes to the application's menu, and to nothing else."""
+        self.open(look="popup", modal=True)
+        self.manager.handle_event(MouseEvent("move", "none", 4, 5))
+        sent = of_type(drain(self.app_end), "mouse")
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(
+            decode_mouse(sent[0]["event"]), MouseEvent("move", "none", 4, 5)
+        )
+
+    def test_a_window_is_not_told_where_the_mouse_is(self) -> None:
+        """A window, or a popup that is not waiting, hears nothing of it."""
+        self.open()
+        self.manager.handle_event(MouseEvent("move", "none", 4, 5))
+        self.assertEqual(of_type(drain(self.app_end), "mouse"), [])
+        self.host.handle(self.state(look="popup", modal=False))
+        self.manager.handle_event(MouseEvent("move", "none", 4, 5))
+        self.assertEqual(of_type(drain(self.app_end), "mouse"), [])
+
+    def test_the_submenu_delay_goes_to_applications(self) -> None:
+        """It is in the welcome, and sent again when it changes."""
+        self.manager.set_submenu_delay(0.25)
+        self.assertEqual(
+            of_type(drain(self.app_end), "submenu_delay"),
+            [{"type": "submenu_delay", "milliseconds": 250}],
+        )
+
     def test_asking_to_close(self) -> None:
         """No stops shutting down; yes from all goes on."""
         closed: list[bool] = []

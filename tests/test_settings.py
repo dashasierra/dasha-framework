@@ -627,6 +627,25 @@ class BehaviourTests(Configuration):
         press(dialog, "ok")
         self.assertIn("escape_timeout = 300", self.settings())
 
+    def test_submenu_delay(self) -> None:
+        """Submenu delay."""
+        dialog = self.dialog()
+        self.assertEqual(dialog.behaviour.submenu_delay.value, 400)
+        dialog.behaviour.submenu_delay.set(150)
+        self.assertEqual(self.manager.submenu_delay, 0.15)
+        dialog.cancel()
+        self.assertEqual(self.manager.submenu_delay, 0.4)
+        self.assertEqual(self.settings(), "")
+        dialog = self.dialog()
+        dialog.behaviour.submenu_delay.set(150)
+        press(dialog, "ok")
+        self.assertIn("submenu_delay = 150", self.settings())
+        dialog = self.dialog()
+        self.assertEqual(self.manager.submenu_delay, 0.15)
+        dialog.behaviour.submenu_delay.set(400)
+        press(dialog, "ok")
+        self.assertNotIn("submenu_delay", self.settings())
+
     def test_show_the_mouse(self) -> None:
         """Show the mouse."""
         dialog = self.dialog()
@@ -844,6 +863,18 @@ class SettingsProblemTests(Configuration):
         self.manager.answers = [answered("ok")]
         with mock.patch.object(
             registry, "save_escape_timeout_setting", side_effect=OSError("read-only")
+        ):
+            press(dialog, "ok")
+        self.assertEqual(self.manager.asked, ["Configuration"])
+        self.assertIsNone(dialog.result)
+
+    def test_a_submenu_delay_that_cannot_be_saved(self) -> None:
+        """A settings file that cannot be written is said; OK stays open."""
+        dialog = self.dialog()
+        dialog.behaviour.submenu_delay.set(150)
+        self.manager.answers = [answered("ok")]
+        with mock.patch.object(
+            registry, "save_submenu_delay_setting", side_effect=OSError("read-only")
         ):
             press(dialog, "ok")
         self.assertEqual(self.manager.asked, ["Configuration"])

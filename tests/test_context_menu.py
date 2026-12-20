@@ -101,6 +101,13 @@ class ContextMenuTests(unittest.TestCase):
         """
         return [item.label for item in self.manager.popups[number].menu.items]
 
+    def test_the_mouse_moving_over_a_shown_menu(self) -> None:
+        """Moving the mouse over More, as the terminal reports it, highlights it."""
+        self.run_with([*right_click(6, 3), "\x1b[<35;6;11M", *left_click(14, 50)])
+        popup = self.manager.popups[0]
+        self.assertEqual(popup.items.highlight, 3)  # More: row 10 of the screen
+        self.assertEqual(popup.rect.row, 6)
+
     def test_a_text_box_has_one_of_its_own(self) -> None:
         """Right-click: Undo, Cut, Copy, Paste and Select all; A selects all."""
         self.run_with([*right_click(3, 4), "a"])
@@ -231,6 +238,74 @@ class ContextMenuTests(unittest.TestCase):
         popup.items.move(1)  # Dark highlighted
         self.assertTrue(popup.handle_key("d", Shortcuts()))
         self.assertIs(popup.chosen, menu.items[0])
+
+    def menu(self) -> Menu:
+        """A menu of Cut, a separator, a disabled Copy and Paste."""
+        return Menu(
+            "M",
+            [
+                MenuItem("Cu&t", lambda: None),
+                separator(),
+                MenuItem("&Copy", enabled=lambda: False),
+                MenuItem("&Paste", lambda: None),
+            ],
+        )
+
+    def test_hovering_highlights(self) -> None:
+        """Moving the mouse over an item highlights it, as in a drop-down."""
+        popup = MenuPopup(self.menu())
+        popup.move_to(2, 4)
+        interior = popup.interior
+        self.assertEqual(popup.items.highlight, 0)
+        popup.hover(interior.row + 3, interior.column + 1)
+        self.assertEqual(popup.items.highlight, 3)
+        popup.hover(interior.row, interior.column + 1)
+        self.assertEqual(popup.items.highlight, 0)
+
+    def test_hovering_leaves_out_what_cannot_be_chosen(self) -> None:
+        """A separator, a disabled item or the outside keep the highlight."""
+        popup = MenuPopup(self.menu())
+        popup.move_to(2, 4)
+        interior = popup.interior
+        popup.hover(interior.row + 3, interior.column)
+        for row, column in (
+            (interior.row + 1, interior.column),  # the separator
+            (interior.row + 2, interior.column),  # disabled Copy
+            (0, 0),  # outside
+        ):
+            popup.hover(row, column)
+            self.assertEqual(popup.items.highlight, 3)
+
+    def test_the_status_bar_follows_the_hover(self) -> None:
+        """The highlighted item's help is what the status bar shows."""
+        menu = Menu("M", [MenuItem("&One", print), MenuItem("&Two", print, status="2")])
+        popup = MenuPopup(menu)
+        popup.move_to(0, 0)
+        popup.hover(popup.interior.row + 1, popup.interior.column)
+        self.assertEqual(popup.status, "2")
+
+    def test_dragging_highlights_too(self) -> None:
+        """A drag across a menu highlights as it goes, and chooses nothing."""
+        popup = MenuPopup(self.menu())
+        popup.move_to(2, 4)
+        interior = popup.interior
+        event = MouseEvent("drag", "left", interior.row + 3, interior.column + 1)
+        self.assertTrue(popup.handle_mouse(event))
+        self.assertEqual(popup.items.highlight, 3)
+        self.assertIsNone(popup.result)
+
+    def test_the_manager_passes_moves_to_a_waiting_popup(self) -> None:
+        """A mouse move reaches the menu waiting for an answer."""
+        manager = PresentationManager(windows=[Window("W", Rect(0, 0, 8, 30))])
+        manager.handle_resize(40, 12)
+        popup = MenuPopup(self.menu())
+        manager.place_popup(popup, 1, 1)
+        interior = popup.interior
+        manager.handle_modal_event(
+            popup, MouseEvent("move", "none", interior.row + 3, interior.column + 1)
+        )
+        self.assertEqual(popup.items.highlight, 3)
+        self.assertIsNone(popup.result)
 
     def test_not_running(self) -> None:
         """With no running manager, nothing pops up."""
@@ -367,6 +442,50 @@ class HostedTests(unittest.TestCase):
         self.assertEqual(box.selection, (0, 6))
         looks = [m.get("look") for m in drain(desktop) if m["type"] == "window"]
         self.assertIn("popup", looks)
+
+    def menu_popup(self, manager: ClientManager) -> MenuPopup:
+        """A menu popup of a hosted application, on show.
+
+        :param manager: The application's manager.
+        """
+        popup = MenuPopup(Menu("M", [MenuItem("&One", print), MenuItem("&Two", print)]))
+        manager.place_popup(popup, 2, 2)
+        manager.add(popup)
+        return popup
+
+    def test_a_hosted_menu_follows_the_mouse(self) -> None:
+        """Mouse movement the desktop passes on highlights an item."""
+        desktop, app_end = pipe()
+        manager = ClientManager(app_end, WELCOME)
+        self.addCleanup(manager.stop_listening)
+        popup = self.menu_popup(manager)
+        manager.flush()
+        drain(desktop)
+        interior = popup.interior
+        move = MouseEvent("move", "none", interior.row + 1, interior.column + 1)
+        manager.handle(
+            {
+                "type": "mouse",
+                "id": manager.window_id(popup),
+                "event": encode_mouse(move),
+            }
+        )
+        self.assertEqual(popup.items.highlight, 1)
+
+    def test_the_delay_comes_from_the_desktop(self) -> None:
+        """In the welcome, and when it changes; nonsense is left out."""
+        _, app_end = pipe()
+        manager = ClientManager(app_end, {**WELCOME, "submenu_delay": 150})
+        self.addCleanup(manager.stop_listening)
+        self.assertEqual(manager.submenu_delay, 0.15)
+        manager.handle({"type": "submenu_delay", "milliseconds": 0})
+        self.assertEqual(manager.submenu_delay, 0)
+        for nonsense in (-1, 5000, True, "400", None, 1.5):
+            manager.handle({"type": "submenu_delay", "milliseconds": nonsense})
+            self.assertEqual(manager.submenu_delay, 0)
+        older = ClientManager(app_end, WELCOME)  # a desktop that sends none
+        self.addCleanup(older.stop_listening)
+        self.assertEqual(older.submenu_delay, 0.4)
 
 
 if __name__ == "__main__":
