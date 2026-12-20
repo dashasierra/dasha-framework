@@ -998,8 +998,12 @@ window.context_menu = Menu(
   where they cannot be chosen, and with their shortcuts on the right. Down
   and Up (`menu_down`, `menu_up`) move between the items that can be
   chosen. Enter (`menu_choose`), an item's letter or a click chooses an
-  item, and Right (`menu_right`) opens a submenu beside it. Escape, Left in
-  a submenu, or a click outside closes the menu. The chosen item runs once
+  item, and Right (`menu_right`) opens a submenu beside it. The item under
+  the mouse is highlighted as it moves, and a submenu item opens its submenu
+  once the mouse has rested on it for `PresentationManager.submenu_delay`
+  seconds (400 ms, or `submenu_delay` in `~/.dasha/settings.toml`; the
+  Behaviour page of Config... changes it, and 0 opens it at once). Escape,
+  Left in a submenu, or a click outside closes the menu. The chosen item runs once
   the menu has closed, so it can show dialogs of its own.
 - **Built-in menus.** Text boxes and text areas have a menu of their own
   unless they are given another: Undo, Cut, Copy, Paste and Select all, each
@@ -1964,7 +1968,8 @@ Config... in the desktop's system menu (the Configuration dialog) lets the user 
 Dasha Framework, everything that the command line and the settings files
 configure: the theme and every colour, the shortcuts, the desktop's own
 settings (animations, how colours are drawn, showing the mouse, how long
-Escape waits, and the applications to start with the desktop) and the
+Escape waits, how long a context menu's submenu waits before it opens, and
+the applications to start with the desktop) and the
 installed applications. Changes show at once, in every application, and are
 saved to the files the desktop reads when it starts (`~/.dasha/colours.json`,
 `shortcuts.json` and `settings.toml`, or the files named on the command
