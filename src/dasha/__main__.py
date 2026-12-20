@@ -191,7 +191,7 @@ def _parse_arguments(
         "--init-theme",
         metavar="NAME",
         help=f"write a new theme, NAME, to edit: a file in {theme.THEMES_FOLDER}, "
-        "offered by the system menu's Themes",
+        "offered by the Theme page of Config...",
     )
     parser.add_argument(
         "--monochrome",
@@ -314,7 +314,7 @@ def _saved_theme() -> tuple[theme.Theme, str] | None:
         say(
             f'dasha: cannot use the theme "{name}" named in '
             f"{registry.SETTINGS_PATH}:\n  - {error}\n"
-            "Choose another from the system menu's Themes, or take the "
+            "Choose another in Config..., or take the "
             "theme line out of the settings.",
             file=sys.stderr,
         )
