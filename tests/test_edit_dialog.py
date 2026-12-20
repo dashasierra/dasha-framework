@@ -101,6 +101,21 @@ class EditTests(Configuration):
         """The manifest, as it is now."""
         return registry.read_manifest(self.home / "apps" / "snake.toml")
 
+    def test_single_instance_is_laid_out_like_the_fields(self) -> None:
+        """A label on the left, and Enabled in the column of the boxes."""
+        dialog = EditDialog(self.entry)
+        self.assertEqual(dialog.single.labels, ["&Enabled"])
+        self.assertEqual(dialog.single.rect.column, dialog.name_box.rect.column)
+        self.assertEqual(dialog.single.rect.column, dialog.group_box.rect.column)
+        label = next(
+            w for w in dialog.widgets if isinstance(w, Label) and "Single" in w.text
+        )
+        self.assertEqual(label.text, "Single Instance")
+        self.assertEqual(label.rect.row, dialog.single.rect.row)
+        self.assertFalse(dialog.single.checked[0])  # as the application has it
+        on = EditDialog(replace(self.entry, single_instance=True))
+        self.assertTrue(on.single.checked[0])
+
     def test_change_everything(self) -> None:
         """The manifest, the menu and the list all change; the id does not."""
         venv = self.venv("venv")
