@@ -485,6 +485,13 @@ class Window:
                 return True
         return False
 
+    def hover(self, row: int, column: int) -> None:
+        """The mouse moved with no button down; most windows ignore it.
+
+        :param row: Screen row.
+        :param column: Screen column.
+        """
+
     def handle_key_release(self, key: str) -> None:
         """Tell every widget a key was released.
 
