@@ -1,7 +1,8 @@
 """Modal dialog boxes."""
 
 import textwrap
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 
 from dasha.canvas import Canvas, Rect
 from dasha.style import (
@@ -368,17 +369,56 @@ class _MenuItems(Widget):
 
     focusable = True
 
-    def __init__(self, menu: Menu, width: int) -> None:
+    def __init__(
+        self, menu: Menu, width: int, on_rest: Callable[[int], object] | None = None
+    ) -> None:
         super().__init__(0, 0, width, max(1, len(menu.items)))
         self.menu = menu
         self.highlight = -1
+        self.on_rest = on_rest
+        """Called with the number of a submenu item that the mouse rested on."""
+        self.pending: tuple[int, float] | None = None
+        """The submenu item to open, and when (``time.monotonic``)."""
+        self.hovered: int | None = None
+        """The item the mouse last moved onto, if it is still on one."""
         self.move(1)
+
+    def wake_time(self) -> float | None:
+        return None if self.pending is None else self.pending[1]
+
+    def on_timer(self, now: float) -> None:
+        pending = self.pending
+        if pending is None or pending[1] > now:
+            return
+        self.pending = None
+        index = pending[0]
+        if self.on_rest is not None and index == self.highlight:
+            self.on_rest(index)
+
+    def hover(self, index: int | None, delay: float) -> None:
+        """The mouse moved onto an item, or off the items.
+
+        :param index: The item, or ``None`` for a place that is not a choice.
+        :param delay: Seconds to rest on a submenu item before it opens.
+        """
+        self.pending = None
+        previous, self.hovered = self.hovered, index
+        if index is None:
+            return
+        self.highlight = index
+        if index == previous or self.menu.items[index].submenu is None:
+            return  # nothing new: a submenu closed by Escape stays closed
+        if delay <= 0 and self.on_rest is not None:
+            self.on_rest(index)
+        else:
+            self.pending = (index, time.monotonic() + delay)
 
     def move(self, step: int) -> None:
         """Highlight the next choosable item.
 
         :param step: 1 for next, -1 for previous.
         """
+        self.pending = None  # the keys have taken over from the mouse
         items = self.menu.items
         if not any(item.is_available for item in items):
             self.highlight = -1
@@ -460,7 +500,7 @@ class MenuPopup(Popup):
         """Whether it is a submenu, opened from another."""
         self.chosen: MenuItem | None = None
         """The item chosen, once answered ``"ok"``."""
-        self.items = self.add(_MenuItems(menu, width))
+        self.items = self.add(_MenuItems(menu, width, self.choose))
 
     def theme_changed(self) -> None:
         """Take on the menu bar's colours from the current theme."""
@@ -485,6 +525,7 @@ class MenuPopup(Popup):
         if not item.is_available:
             return
         self.items.highlight = index
+        self.items.pending = None
         if item.submenu is not None:
             self._open_submenu(index, item.submenu)
             return
@@ -533,13 +574,29 @@ class MenuPopup(Popup):
             return False
         return True
 
+    def hover(self, row: int, column: int) -> None:
+        """Highlight the item under the mouse, as a drop-down menu does.
+
+        :param row: Screen row.
+        :param column: Screen column.
+        """
+        interior = self.interior
+        index = None
+        if interior.contains(row, column):
+            index = self.items.item_at(row - interior.row)  # not a disabled one
+        manager = self.manager
+        delay = 0.0 if manager is None else manager.submenu_delay
+        self.items.hover(index, delay)
+
     def handle_mouse(self, event: MouseEvent) -> bool:
         """Choose the item clicked.
 
         :param event: The mouse event.
         """
         interior = self.interior
-        if event.action == "press" and interior.contains(event.row, event.column):
+        if event.action in ("move", "drag"):
+            self.hover(event.row, event.column)
+        elif event.action == "press" and interior.contains(event.row, event.column):
             index = self.items.item_at(event.row - interior.row)
             if index is not None:
                 self.choose(index)
