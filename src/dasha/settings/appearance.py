@@ -1,4 +1,4 @@
-"""The Appearance settings page."""
+"""The Theme page of the Configuration dialog."""
 
 import textwrap
 from pathlib import Path
@@ -14,7 +14,7 @@ from dasha.settings.colours import ColourDialog
 from dasha.settings.lists import stay_open
 
 if TYPE_CHECKING:
-    from dasha.settings import SettingsDialog
+    from dasha.settings import ConfigurationDialog
 
 COLOUR_CHOICES = ["default", *theme.COLOUR_NAMES]
 """Colours offered."""
@@ -53,14 +53,14 @@ def chosen_colour(box: ComboBox) -> Colour | None:
     return theme.parse_colour(int(text) if text.isdigit() else text)
 
 
-class AppearancePage:
+class ThemePage:
     """The theme and role colour settings.
 
-    :param dialog: The settings dialog.
+    :param dialog: The Configuration dialog.
     :param page: Its tab page.
     """
 
-    def __init__(self, dialog: "SettingsDialog", page: TabPage) -> None:
+    def __init__(self, dialog: "ConfigurationDialog", page: TabPage) -> None:
         self.dialog = dialog
         self.manager = manager = dialog.desktop_manager
         self.colours: theme.Theme = theme.current_theme()
