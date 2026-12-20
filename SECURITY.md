@@ -31,8 +31,20 @@ it handles any of the following is treated as a security problem:
 - **Planted modules**: Python modules placed in the folder that Dasha Framework
   is run from.
 - **Settings files** in `~/.dasha/`, and application manifests.
+- **Installing from a catalogue** (`dasha get-app`, `dasha update-apps`,
+  and Browse... in Settings): the fetching of an index and of files (only
+  HTTPS, apart from `http` to this computer; no redirect to an address that
+  would not be fetched itself; limits on size and time), the checking of an
+  entry (text that could send commands to the terminal, pins that do not name
+  exactly one version), the unpacking of an archive (a path that leaves its
+  folder, a link, a special file or a bomb), and anything that makes an
+  application install from a different catalogue than the one it came from
+  or that is not in your list.
 
 Running an application or script that you chose to run, whether with
 Run..., `dasha install-app` or the command line, runs that program's
 code, just as running any other program does. That is not a vulnerability
-in itself.
+in itself. Nor is the code of an application that you installed from a
+catalogue that you added: whoever runs a catalogue chooses what is in it, so
+only add catalogues that you trust. The main catalogue's own security policy
+is in [its repository](https://github.com/dashasierra/dasha-apps/blob/HEAD/SECURITY.md).

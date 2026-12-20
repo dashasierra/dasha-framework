@@ -56,7 +56,9 @@ dasha desktop
 notepad`) starts the desktop with Notepad on it.
 
 To remove an application from the desktop again, run
-`dasha uninstall-app notepad`.
+`dasha uninstall-app notepad`. Applications written by other people can be
+found with `dasha search-apps` and installed with `dasha get-app` (see
+[the catalogue](../docs/catalogue.md)).
 
 ## Terminal
 

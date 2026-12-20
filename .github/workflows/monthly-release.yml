@@ -108,8 +108,17 @@ jobs:
           gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$file/enable"
           echo "Enabled $file"
 
+  catalogue:
+    name: check the catalogue
+    # What the release is made of is tested against the catalogue first, so that
+    # a break is found before the version exists, not after it is on PyPI.
+    uses: ./.github/workflows/catalogue.yml
+    with:
+      online: true
+
   release:
     name: bump the version and release
+    needs: catalogue
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

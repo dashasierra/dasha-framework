@@ -8,7 +8,7 @@ from pathlib import Path
 
 from dasha import __version__, keytest, shell
 from dasha import style, theme
-from dasha import install, registry
+from dasha import appstore, catalogues, install, registry
 from dasha.config import write_atomically
 from dasha.manager import PresentationManager
 from dasha.printing import say
@@ -238,8 +238,9 @@ def _parse_arguments(
     parser.add_argument("apps", nargs="*", metavar="APP", help=apps_help)
     parser.epilog = (
         "The desktop: dasha desktop [APP ...], or dasha-desktop [APP ...]. "
-        "Applications: dasha install-app, uninstall-app and list-apps "
-        "(each with --help)."
+        "Applications: dasha install-app, uninstall-app and list-apps; and "
+        "from catalogues, search-apps, get-app and update-apps; and "
+        "list-catalogues, add-catalogue and remove-catalogue (each with --help)."
     )
     # Intermixed, so that options may come between applications, as in
     # "dasha desktop --monochrome notepad".
@@ -498,8 +499,9 @@ def main(argv: Sequence[str] | None = None, *, desktop: bool = False) -> int:
     :param desktop: Whether this is ``dasha-desktop``.
     """
     arguments = list(sys.argv[1:] if argv is None else argv)
-    if arguments and arguments[0] in install.COMMANDS:
-        return install.run(arguments)
+    for commands in (install, appstore, catalogues):
+        if arguments and arguments[0] in commands.COMMANDS:
+            return int(commands.run(arguments))
     args = _parse_arguments(arguments, desktop=desktop)
     path: Path = args.shortcuts if args.shortcuts is not None else DEFAULT_PATH
 

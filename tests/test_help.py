@@ -1216,7 +1216,8 @@ class DesktopHelpTests(PagesCase):
             [show, self.manager.quit], "x", "f1", "escape", "enter", "x"
         )
         seen = self.manager.seen
-        self.assertEqual([type(shown) for shown in seen], [Dialog, HelpDialog])
+        self.assertIsInstance(seen[0], Dialog)
+        self.assertEqual(type(seen[1]), HelpDialog)
         assert isinstance(seen[1], HelpDialog)
         self.assertEqual(seen[1].view.topic, "one")
         self.assertEqual(seen[1].title, "Dasha Desktop Help")

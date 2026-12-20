@@ -33,6 +33,10 @@ dasha desktop
 (`dasha-desktop` is the same.) `dasha notepad` would run an installed application
 on its own instead, and `dasha-desktop notepad` starts the desktop with it.
 
+Applications that other people have written can be found and installed from
+[the catalogue](catalogue.md), with `dasha search-apps` and `dasha get-app`, or
+Settings... → Applications → Browse... on the desktop.
+
 ## Writing an application
 
 An application is a class with a `start` method, which sets up its menus
@@ -108,4 +112,5 @@ api
 
 development
 internals
+catalogue
 ```
