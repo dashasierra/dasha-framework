@@ -1,5 +1,6 @@
 """Modal dialog boxes."""
 
+import textwrap
 from collections.abc import Sequence
 
 from dasha.canvas import Canvas, Rect
@@ -560,6 +561,101 @@ def _place_in_row(buttons: list[Button], row: int, width: int, gap: int = 2) -> 
         column += button.rect.width + gap
 
 
+def _fitted(message: str, width: int | None, lines: int | None) -> list[str]:
+    """A message's lines, wrapped and cut where the screen is too small.
+
+    :param message: The message.
+    :param width: The widest line, or ``None`` for no limit.
+    :param lines: The most lines, or ``None`` for no limit.
+    """
+    found: list[str] = []
+    for line in message.splitlines() or [""]:
+        if width is not None and len(line) > width:
+            found += textwrap.wrap(line, width) or [""]
+        else:
+            found.append(line)
+    if lines is not None and len(found) > lines:
+        found = [*found[: lines - 1], "..."]
+    return found
+
+
+class MessageDialog(Dialog):
+    """A message, and buttons below it.
+
+    It is as wide and tall as the message, unless it is put on a screen that is
+    too small for that: then (in ``centre``) lines are wrapped, and a message
+    with too many is ended with ``...``, so that the frame, the buttons and
+    their shadows are not cut off.
+
+    :param title: Title text.
+    :param message: The message.
+    :param buttons: The buttons.
+    :param status: Status bar text.
+    :param align: Message alignment.
+    """
+
+    def __init__(
+        self,
+        title: str,
+        message: str,
+        buttons: list[Button],
+        status: str,
+        align: str = "left",
+    ) -> None:
+        super().__init__(title, 4, 4, status=status)  # sized by fit
+        self.message = message
+        """The whole message."""
+        self.align = align
+        self.buttons = buttons
+        self._labels: list[Label] = []
+        for button in buttons:
+            self.add(button)
+        self.fit(None, None)
+
+    def fit(self, width: int | None, lines: int | None) -> None:
+        """Lay the message and buttons out again, for a space.
+
+        :param width: The widest line of the message, or ``None`` for no limit.
+        :param lines: The most lines of the message, or ``None`` for no limit.
+        """
+        text = _fitted(self.message, width, lines)
+        buttons_width = sum(button.rect.width for button in self.buttons) + 2
+        text_width = max(max(len(line) for line in text), buttons_width)
+        inner_width = text_width + 4
+        self.widgets = [w for w in self.widgets if w not in self._labels]
+        self._labels = []
+        for number, (offset, line) in enumerate(
+            align_lines(text, text_width, self.align)
+        ):
+            name = "message" if number == 0 else f"message{number + 1}"
+            self._labels.append(
+                self.add(Label(line, 1 + number, 2 + offset, name=name))
+            )
+        # The message first, then the buttons and whatever else was added.
+        self.widgets = [
+            *self._labels,
+            *(w for w in self.widgets if w not in self._labels),
+        ]
+        _place_in_row(self.buttons, len(text) + 2, inner_width)
+        # A blank row, the message, a blank row, the buttons and their shadow,
+        # and a blank row before the frame.
+        self.rect = Rect(
+            self.rect.row, self.rect.column, len(text) + 6, inner_width + 2
+        )
+        self.lay_out()
+
+    def centre(self, area: Rect) -> None:
+        """Fit the message to the area, and centre the dialog in it.
+
+        The frame and the dialog's shadow (two columns and a row) are kept on
+        the screen.
+
+        :param area: The area.
+        """
+        self.fit(max(20, area.width - 10), max(1, area.height - 7))
+        super().centre(area)
+
+
 def _message_dialog(
     title: str,
     message: str,
@@ -575,20 +671,7 @@ def _message_dialog(
     :param status: Status bar text.
     :param align: Message alignment.
     """
-    lines = message.splitlines() or [""]
-    buttons_width = sum(button.rect.width for button in buttons) + 2
-    text_width = max(max(len(line) for line in lines), buttons_width)
-    inner_width = text_width + 4
-    # A blank row, the message, a blank row, the buttons and their shadow,
-    # and a blank row before the frame.
-    dialog = Dialog(title, inner_width + 2, len(lines) + 6, status=status)
-    for number, (offset, line) in enumerate(align_lines(lines, text_width, align)):
-        name = "message" if number == 0 else f"message{number + 1}"
-        dialog.add(Label(line, 1 + number, 2 + offset, name=name))
-    _place_in_row(buttons, len(lines) + 2, inner_width)
-    for button in buttons:
-        dialog.add(button)
-    return dialog
+    return MessageDialog(title, message, buttons, status, align)
 
 
 def confirm(
