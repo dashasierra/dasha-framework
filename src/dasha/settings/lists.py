@@ -1,4 +1,4 @@
-"""List behaviour in Settings."""
+"""List behaviour in the Configuration dialog."""
 
 from dasha.widgets import ListBox
 
