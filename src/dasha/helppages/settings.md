@@ -24,4 +24,4 @@ Settings for the desktop itself, such as whether it animates and how it draws co
 
 ## Applications
 
-Lists the [installed applications](applications.md#installing-an-application), and adds to them or removes them. **Browse...** finds more in [the catalogue](applications.md#browsing-the-catalogue), and **Catalogues...** chooses [which catalogues](applications.md#more-catalogues).
+Lists the [installed applications](applications.md#installing-an-application), and adds to them, [changes](applications.md#changing-an-installed-application) them or removes them. **Browse...** finds more in [the catalogue](applications.md#browsing-the-catalogue), and **Catalogues...** chooses [which catalogues](applications.md#more-catalogues).

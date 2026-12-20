@@ -22,6 +22,9 @@ FILES_FOLDER = SETTINGS_FOLDER / "files"
 SCHEMA = 1
 """The receipt format."""
 
+EDITABLE = ("name", "group", "single_instance", "venv")
+"""The manifest settings that Settings... -> Applications -> Edit can change."""
+
 _SOURCE_FIELDS = ("kind", "package", "repo", "commit", "subdir", "url", "sha256")
 
 
@@ -43,6 +46,8 @@ class Receipt:
     """Whether its virtual environment was made for it."""
     files: bool = False
     """Whether its files are kept in ``FILES_FOLDER``."""
+    edited: tuple[str, ...] = ()
+    """The settings (of ``EDITABLE``) that the user changed, which an update keeps."""
 
 
 def receipt_path(app_id: str) -> Path:
@@ -68,6 +73,8 @@ def receipt_text(receipt: Receipt) -> str:
     """
     data = asdict(receipt)
     data["source"] = {key: value for key, value in data["source"].items() if value}
+    if not data["edited"]:
+        del data["edited"]
     return json.dumps({"schema": SCHEMA, **data}, indent=2) + "\n"
 
 
@@ -87,6 +94,7 @@ def parse_receipt(app_id: str, text: str) -> Receipt | None:
         ):
             return None
         fields = {key: str(source.get(key, "")) for key in _SOURCE_FIELDS}
+        edited = data.get("edited", [])
         return Receipt(
             id=app_id,
             version=str(data["version"]),
@@ -95,6 +103,9 @@ def parse_receipt(app_id: str, text: str) -> Receipt | None:
             installed=str(data["installed"]),
             venv=data.get("venv") is True,
             files=data.get("files") is True,
+            edited=tuple(
+                key for key in EDITABLE if isinstance(edited, list) and key in edited
+            ),
         )
     except (KeyError, TypeError, ValueError, RecursionError):
         return None
