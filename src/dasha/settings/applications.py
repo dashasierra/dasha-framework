@@ -1,4 +1,4 @@
-"""The Applications settings page."""
+"""The Applications page of the Configuration dialog."""
 
 import os
 from collections.abc import Callable
@@ -20,7 +20,7 @@ from dasha.widgets.tabs import TabPage
 from dasha.settings.cataloguelist import CataloguesDialog
 
 if TYPE_CHECKING:
-    from dasha.settings import SettingsDialog
+    from dasha.settings import ConfigurationDialog
 
 
 class InstallDialog(RunDialog):
@@ -259,11 +259,11 @@ class ApplicationsTable(Table):
 class ApplicationsPage:  # pylint: disable=too-few-public-methods
     """Installed applications, with Install, Edit and Uninstall.
 
-    :param dialog: The settings dialog.
+    :param dialog: The Configuration dialog.
     :param page: Its tab page.
     """
 
-    def __init__(self, dialog: "SettingsDialog", page: TabPage) -> None:
+    def __init__(self, dialog: "ConfigurationDialog", page: TabPage) -> None:
         self.dialog = dialog
         self.manager = dialog.desktop_manager
         self.entries: list[AppEntry] = []
@@ -453,4 +453,4 @@ class ApplicationsPage:  # pylint: disable=too-few-public-methods
 
     def _changed(self) -> None:
         self.refresh()
-        self.dialog.desktop.refresh()
+        self.dialog.behaviour.refresh()
