@@ -20,7 +20,7 @@ See [the keyboard](keyboard.md) for the keys as they come.
 
 ## Behaviour
 
-How the desktop behaves, such as whether it animates and the **Display Colour Depth**, which is how it draws colours.
+How the desktop behaves, such as whether it animates, the **Display Colour Depth**, which is how it draws colours, and the **Submenu delay**, which is how long (in milliseconds) the mouse rests on a submenu in a context menu before it opens. A delay of 0 opens it at once.
 
 ## Applications
 
