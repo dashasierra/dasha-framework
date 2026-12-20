@@ -154,7 +154,7 @@ ones each month (`.github/dependabot.yml`).
 
 ## Checks on pull requests
 
-Every pull request into `master` runs eight GitHub Actions workflows, found
+Every pull request into `master` runs nine GitHub Actions workflows, found
 in `.github/workflows/`. Each is a separate check, so a failure shows
 exactly where the problem is:
 
@@ -168,6 +168,12 @@ exactly where the problem is:
   combines what every run measured and fails if the total is under 95%. It
   also fails if any test run failed, so it sums up every test run in one
   check.
+- **Catalogue**: installs this code, in place of the release that the
+  [catalogue](catalogue.md#running-a-catalogue) pins, and runs the tests and
+  the build of the catalogue repository (`dashasierra/dasha-apps`) with it, so
+  that a change that breaks how the catalogue is read is found before it is
+  merged. The monthly release runs the same check first, with `--online` too,
+  and does not go on if it fails.
 - **Docs**: builds the documentation as Read the Docs does, treating every
   warning as an error.
 - **Security** (bandit and zizmor): see above.
@@ -429,6 +435,15 @@ follow, it stops and names the step that needs updating by hand.
 `-W` turns every warning into an error, as Read the Docs does, so a
 docstring that is not valid reST is caught. Open
 `docs/_build/html/index.html` to read the result.
+
+## The catalogue repository
+
+The main catalogue is a separate repository, [dasha-apps](https://github.com/dashasierra/dasha-apps), which uses `dasha.catalogue`, `dasha.net` and `dasha.archive` from the Dasha Framework that it pins in `requirements-build.txt`. So a change to the format of an entry or an index is also a change to what the catalogue's checks accept:
+
+- A new setting that older desktops can ignore may be added to the entry's format. The desktop's `parse_entry` ignores settings it does not know, and only the authors' strict check (`strict=True`) refuses them, which is why the catalogue's build needs the newer release.
+- A change that an older desktop cannot read needs a new `catalogue.SCHEMA`. An older desktop refuses a newer index with a message that says to update Dasha Framework.
+- `catalogue.DEFAULT_URL` is where the main catalogue is published. Desktops that are already installed keep using the address they were released with.
+- Try a catalogue on your own computer, without publishing it, as described in [the catalogue](catalogue.md#trying-a-catalogue-on-your-own-computer).
 
 ## Conventions
 
