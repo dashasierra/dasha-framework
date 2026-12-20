@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -26,16 +27,22 @@ class Session:
 
     :param code: Python code to run.
     :param size: Terminal (columns, lines).
+    :param cwd: Working folder, or ``None`` for this one.
     """
 
-    def __init__(self, code: str, size: tuple[int, int] = (80, 24)) -> None:
+    def __init__(
+        self,
+        code: str,
+        size: tuple[int, int] = (80, 24),
+        cwd: str | None = None,
+    ) -> None:
         self.output = bytearray()
         self.exits = 0
         self._lock = threading.Lock()
         self.pty: PseudoTerminal = open_pty()
         self.pty.on_output = self._output
         self.pty.on_exit = self._exited
-        self.pty.start([sys.executable, "-c", code], size=size)
+        self.pty.start([sys.executable, "-c", code], cwd=cwd, size=size)
 
     def _output(self, data: bytes) -> None:
         with self._lock:
@@ -75,13 +82,19 @@ class Session:
 class PseudoTerminalTests(unittest.TestCase):
     """A program sees a terminal, and its output and input go through."""
 
-    def session(self, code: str, size: tuple[int, int] = (80, 24)) -> Session:
+    def session(
+        self,
+        code: str,
+        size: tuple[int, int] = (80, 24),
+        cwd: str | None = None,
+    ) -> Session:
         """Start a Python program for the test.
 
         :param code: Python code to run.
         :param size: Terminal (columns, lines).
+        :param cwd: Working folder, or ``None`` for this one.
         """
-        session = Session(code, size)
+        session = Session(code, size, cwd)
         self.addCleanup(session.pty.wait, PATIENCE)
         self.addCleanup(session.pty.close)
         return session
@@ -218,6 +231,192 @@ class PseudoTerminalTests(unittest.TestCase):
         session = self.session("print('idle'); input()")
         session.wait_for("idle")
         self.assertFalse(session.pty.foreground_busy())
+
+    @unittest.skipIf(sys.platform == "win32", "process groups are POSIX")
+    def test_busy_when_another_group_has_the_terminal(self) -> None:
+        """A program run in the foreground by the shell makes it busy."""
+        code = (
+            "import os, subprocess, sys\n"
+            "child = subprocess.Popen(\n"
+            "    [sys.executable, '-c', 'import time; time.sleep(60)'],\n"
+            "    process_group=0,\n"
+            ")\n"
+            "os.tcsetpgrp(0, child.pid)\n"
+            "print('handed over', flush=True)\n"
+            "child.wait()\n"
+        )
+        session = self.session(code)
+        session.wait_for("handed over")
+        self.assertTrue(session.pty.foreground_busy())
+
+    @unittest.skipIf(sys.platform == "win32", "folders are passed to fork")
+    def test_working_folder(self) -> None:
+        """The program starts in the working folder it is given."""
+        with tempfile.TemporaryDirectory() as folder:
+            folder = os.path.realpath(folder)
+            session = self.session("import os; print('in', os.getcwd())", cwd=folder)
+            session.wait_for(f"in {folder}")
+            self.assertTrue(session.pty.wait(PATIENCE))
+
+    @unittest.skipIf(sys.platform == "win32", "folders are passed to fork")
+    def test_working_folder_that_is_not_there(self) -> None:
+        """A working folder that is not a folder cannot be used."""
+        with tempfile.TemporaryDirectory() as folder:
+            pty = open_pty()
+            with self.assertRaises(NotADirectoryError):
+                pty.start(
+                    [sys.executable, "-c", "pass"],
+                    cwd=os.path.join(folder, "missing"),
+                )
+            self.assertFalse(pty.is_running)
+
+    @unittest.skipIf(sys.platform == "win32", "shebang lines are POSIX")
+    def test_program_that_cannot_be_executed(self) -> None:
+        """What went wrong shows on the terminal, and the exit code is 127."""
+        with tempfile.TemporaryDirectory() as folder:
+            script = os.path.join(folder, "broken")
+            with open(script, "w", encoding="ascii") as file:
+                file.write("#!/no/such/interpreter\n")
+            os.chmod(script, 0o755)
+            pty = open_pty()
+            output = bytearray()
+            pty.on_output = output.extend
+            self.addCleanup(pty.close)
+            pty.start([script])
+            self.assertTrue(pty.wait(PATIENCE))
+        self.assertEqual(pty.exit_code, 127)
+        self.assertIn(b"broken: ", bytes(output))
+
+    @unittest.skipIf(sys.platform == "win32", "signals are POSIX")
+    def test_close_kills_a_program_that_ignores_hangup(self) -> None:
+        """A program that ignores the hang-up is killed shortly after."""
+        code = (
+            "import signal, time\n"
+            "signal.signal(signal.SIGHUP, signal.SIG_IGN)\n"
+            "print('ready', flush=True)\n"
+            "time.sleep(60)\n"
+        )
+        session = self.session(code)
+        session.wait_for("ready")
+        with mock.patch("dasha.pseudoterminal._posix.KILL_DELAY", 0.2):
+            session.pty.close()
+            session.pty.close()  # again: still one timer
+            self.assertTrue(session.pty.wait(PATIENCE))
+        self.assertEqual(session.pty.exit_code, -9)  # SIGKILL
+
+
+if sys.platform != "win32":
+    from dasha.pseudoterminal._posix import PosixPty
+
+    class PosixPtyEdgeTests(unittest.TestCase):
+        """What the POSIX pseudo-terminal does when the system gets in the way."""
+
+        # pylint: disable=no-member  # signals absent on Windows
+
+        BAD_FD = 1 << 20
+        """A file descriptor that is not open."""
+
+        def new(self) -> PosixPty:
+            """A pseudo-terminal that has not started."""
+            return PosixPty()
+
+        def test_unstarted_does_nothing(self) -> None:
+            """Before it starts, there is nothing to resize, signal or release."""
+            pty = self.new()
+            pty.resize(columns=80, lines=24)
+            pty._signal(signal.SIGHUP)  # pylint: disable=protected-access
+            pty._release()  # pylint: disable=protected-access
+            pty.close()
+            self.assertFalse(pty.foreground_busy())
+
+        def test_read_error_other_than_a_closed_terminal_is_raised(self) -> None:
+            """Only EIO means the program has gone; anything else is a failure."""
+            pty = self.new()
+            pty._fd = self.BAD_FD  # pylint: disable=protected-access
+            with self.assertRaises(OSError):
+                pty._read()  # pylint: disable=protected-access
+
+        def test_reaping_a_program_that_is_already_reaped(self) -> None:
+            """If something else collected the exit status, there is no exit code."""
+            with subprocess.Popen([sys.executable, "-c", "pass"]) as done:
+                done.wait()
+            pty = self.new()
+            pty.pid = done.pid
+            self.assertIsNone(pty._reap())  # pylint: disable=protected-access
+
+        def test_signalling_a_group_that_is_gone_or_not_ours(self) -> None:
+            """A group that has gone, or that may not be signalled, is left alone."""
+            pty = self.new()
+            pty.pid = 12345
+            for error in (ProcessLookupError, PermissionError):
+                with mock.patch("os.killpg", side_effect=error) as killpg:
+                    pty._signal(signal.SIGHUP)  # pylint: disable=protected-access
+                killpg.assert_called_once_with(12345, signal.SIGHUP)
+
+        def test_resize_while_ending(self) -> None:
+            """A resize that fails because the terminal is going is ignored."""
+            pty = self.new()
+            pty._fd = self.BAD_FD  # pylint: disable=protected-access
+            with mock.patch("termios.tcsetwinsize", side_effect=OSError(5, "gone")):
+                pty.resize(columns=80, lines=24)
+
+        def test_busy_when_the_terminal_cannot_be_asked(self) -> None:
+            """If the foreground group cannot be read, it is not busy."""
+            pty = self.new()
+            pty.pid = 12345
+            pty._fd = self.BAD_FD  # pylint: disable=protected-access
+            self.assertFalse(pty.foreground_busy())
+
+        def spawn_as_the_child(
+            self,
+            exec_error: OSError | None = None,
+            cwd: str | None = None,
+        ) -> tuple[mock.Mock, mock.Mock, mock.Mock, mock.Mock]:
+            """Run the forked child's side in this process, with the system replaced.
+
+            :param exec_error: What starting the program raises, if anything.
+            :param cwd: Working folder.
+            """
+            pty = self.new()
+            with (
+                mock.patch("os.forkpty", return_value=(0, 7)),
+                mock.patch("termios.tcsetwinsize") as size,
+                mock.patch("os.chdir") as chdir,
+                mock.patch("os.execvpe", side_effect=exec_error) as execvpe,
+                mock.patch("os.write") as write,
+                mock.patch("os._exit") as leave,
+            ):
+                pty._spawn(  # pylint: disable=protected-access
+                    [sys.executable, "-c", "pass"], cwd, None, (100, 30)
+                )
+            size.assert_called_once_with(0, (30, 100))
+            leave.assert_called_once_with(127)
+            if cwd is None:
+                chdir.assert_not_called()
+            else:
+                chdir.assert_called_once_with(cwd)
+            return execvpe, write, size, chdir
+
+        def test_child_starts_the_program(self) -> None:
+            """The child sizes the terminal, changes folder and starts the program."""
+            with tempfile.TemporaryDirectory() as folder:
+                execvpe, write, _, _ = self.spawn_as_the_child(cwd=folder)
+            execvpe.assert_called_once()
+            name, argv, environment = execvpe.call_args.args
+            self.assertEqual(name, sys.executable)
+            self.assertEqual(argv, [sys.executable, "-c", "pass"])
+            self.assertEqual(environment["TERM"], "xterm-256color")
+            write.assert_not_called()
+
+        def test_child_that_cannot_start_the_program_says_why(self) -> None:
+            """The child writes what went wrong to the terminal, and leaves."""
+            _, write, _, _ = self.spawn_as_the_child(
+                exec_error=PermissionError(13, "Permission denied")
+            )
+            write.assert_called_once_with(
+                2,
+                f"{sys.executable}: [Errno 13] Permission denied\r\n".encode(),
+            )
 
 
 if __name__ == "__main__":
