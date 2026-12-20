@@ -1,4 +1,4 @@
-"""The Shortcuts settings page."""
+"""The Shortcuts page of the Configuration dialog."""
 
 import json
 import textwrap
@@ -18,7 +18,7 @@ from dasha.widgets import Button, Column, Label, Table
 from dasha.widgets.tabs import TabPage
 
 if TYPE_CHECKING:
-    from dasha.settings import SettingsDialog
+    from dasha.settings import ConfigurationDialog
 
 SHORTCUT_FILES = [("Shortcuts files", "*.json")]
 
@@ -63,11 +63,11 @@ class KeyDialog(Dialog):
 class ShortcutsPage:
     """Actions and their keys.
 
-    :param dialog: The settings dialog.
+    :param dialog: The Configuration dialog.
     :param page: Its tab page.
     """
 
-    def __init__(self, dialog: "SettingsDialog", page: TabPage) -> None:
+    def __init__(self, dialog: "ConfigurationDialog", page: TabPage) -> None:
         self.dialog = dialog
         self.manager = dialog.desktop_manager
         self.bindings = self.manager.shortcuts.bindings
