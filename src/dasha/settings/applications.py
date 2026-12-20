@@ -4,11 +4,13 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from dasha import install, registry
+from dasha.browse import BrowseDialog
 from dasha.dialog import confirm, question
 from dasha.registry import AppEntry, ManifestError, is_script, slug, venv_python
 from dasha.rundialog import RunDialog
 from dasha.widgets import Button, CheckBoxes, Column, Label, Table, TextBox, Widget
 from dasha.widgets.tabs import TabPage
+from dasha.settings.cataloguelist import CataloguesDialog
 from dasha.settings.lists import stay_open
 
 if TYPE_CHECKING:
@@ -82,6 +84,26 @@ class ApplicationsPage:  # pylint: disable=too-few-public-methods
         )
         page.add(Button("I&nstall...", 11, 1, action=self._install, name="install"))
         page.add(Button("&Uninstall", 11, 18, action=self._uninstall, name="uninstall"))
+        page.add(
+            Button(
+                "&Browse...",
+                11,
+                35,
+                action=self._browse,
+                name="browse",
+                status="Find applications to install, in the catalogue",
+            )
+        )
+        page.add(
+            Button(
+                "Cata&logues...",
+                11,
+                50,
+                action=self._catalogues,
+                name="catalogues",
+                status="Choose where applications are found",
+            )
+        )
         page.add(Label("Installing and uninstalling happen at once.", 13, 1))
         self.refresh()
 
@@ -151,6 +173,27 @@ class ApplicationsPage:  # pylint: disable=too-few-public-methods
             return
         self.manager.unregister(entry.id)
         self._changed()
+
+    def _browse(self, button: Widget) -> None:
+        del button
+        self.dialog.ask(BrowseDialog(self.manager, on_installed=self._installed))
+        self._changed()
+
+    def _catalogues(self, button: Widget) -> None:
+        del button
+        self.dialog.ask(CataloguesDialog(self.manager))
+
+    def _installed(self, app_id: str) -> None:
+        """Offer an application that the catalogue installed.
+
+        :param app_id: Its id.
+        """
+        try:
+            entry = registry.read_manifest(registry.MANIFEST_FOLDER / f"{app_id}.toml")
+        except ManifestError:
+            return
+        self.manager.register(entry)
+        self.refresh()
 
     def _changed(self) -> None:
         self.refresh()
