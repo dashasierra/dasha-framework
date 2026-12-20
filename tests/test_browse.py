@@ -15,7 +15,9 @@ from dasha.browse import BrowseDialog
 from dasha.catalogue import Catalogue, CatalogueEntry
 from dasha.manager import PresentationManager
 from dasha.settings import SettingsDialog
+from dasha.style import BLACK, BRIGHT_GREEN, Style
 from dasha.terminal import Terminal
+from dasha.widgets import TextArea
 from tests.test_appstore import COMMIT, Store, make_entry
 from tests.test_manager import FakeTerminal
 from tests.test_settings import Answering, answered, press
@@ -564,3 +566,20 @@ class WhileModalTests(Store):
         self.assertTrue(dialog.loaded)
         self.assertEqual([offer.entry.id for offer in dialog.shown], ["hello"])
         self.assertEqual(dialog.state.text, "1 application")
+
+
+class Looks(Browsing):
+    """How the dialog looks."""
+
+    def test_the_description_is_coloured_as_a_text_area(self) -> None:
+        """So that it stands apart from the count and the buttons below it."""
+        dialog = self.dialog()
+        self.assertEqual(dialog.details.style, TextArea.style)
+        self.assertIsNone(dialog.state.style)
+        self.assertNotEqual(dialog.details.style, dialog.body_style)
+
+    def test_it_follows_the_theme(self) -> None:
+        """The text area's colours, whichever they are."""
+        mine = Style(foreground=BRIGHT_GREEN, background=BLACK)
+        with mock.patch.object(TextArea, "style", mine):
+            self.assertEqual(self.dialog().details.style, mine)
