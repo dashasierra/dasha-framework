@@ -22,7 +22,7 @@ terminal directly.
   crashes or hangs affects only its own windows.
 - Themes (Default, Dark, Monochrome, Vision, or your own) and animations, both of
   which can be changed while Dasha Framework is running and are remembered.
-- Settings... in the system menu changes everything that the command line
+- Config... in the system menu (the Configuration dialog) changes everything that the command line
   and the settings files do: the theme and every colour, the keyboard
   shortcuts, animations, the applications to start with the desktop, and
   the installed applications. It saves to the same files.
@@ -30,7 +30,7 @@ terminal directly.
   Dasha Framework down: your own shell, until you type `exit`.
 - A catalogue of applications to install, kept in a public GitHub
   repository ([dasha-apps](https://github.com/dashasierra/dasha-apps)) so that
-  nobody has to run a server: browse it in Settings... or with `dasha search-apps`,
+  nobody has to run a server: browse it in Config... or with `dasha search-apps`,
   and install and update with one command. Each entry is pinned to exactly what
   was reviewed, and you can add catalogues of your own.
 
@@ -66,7 +66,7 @@ terminal directly.
   terminal cannot show it).
   Dasha Framework honours [`NO_COLOR`](https://no-color.org).
 - **Every key can be remapped, and every colour is a theme role**, set in
-  Settings... or in a JSON file of your own.
+  Config... or in a JSON file of your own.
 - **Nothing reaches the terminal unchecked.** Control characters in a file,
   a title or any other text are displayed as their code page 437 pictures,
   and are never sent to the terminal to act on. Applications talk to the
@@ -119,7 +119,7 @@ application to run. The desktop starts empty. Clicking `Dasha Desktop` at the
 left of the status bar (or pressing Ctrl+~) pops up the Applications menu,
 which lists the installed applications. None come with the
 package, but Notepad and Terminal are in the catalogue (`dasha get-app notepad`,
-`dasha get-app terminal`, or Settings > Applications > Browse...), so a
+`dasha get-app terminal`, or Config... > Applications > Browse...), so a
 computer that has only the package from PyPI can have them. The repository's
 `apps/` folder has three to try: Notepad, a
 Demo of the widgets, and Terminal, which runs your shell in a window (see [apps/README.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/README.md)).
@@ -155,7 +155,7 @@ dasha notepad
 ### Finding more applications
 
 The catalogue lists applications that can be installed with their own virtual
-environments, if they need packages. From Settings... → Applications →
+environments, if they need packages. From Config... → Applications →
 **Browse...** on the desktop, or from a command prompt:
 
 ```bash
@@ -172,7 +172,7 @@ dasha update-apps --check
 
 `get-app` says where an application's code comes from and asks before it
 installs anything, as installing runs the application's code. Catalogues of other
-people can be added with `dasha add-catalogue NAME URL` (or Settings... →
+people can be added with `dasha add-catalogue NAME URL` (or Config... →
 Applications → **Catalogues...**); add only ones you trust. See
 [the catalogue](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/catalogue.md)
 for how it works and how to run your own.
@@ -265,10 +265,10 @@ One of the last two is needed, except with `--init-shortcuts`,
 `--init-colours`, `--init-theme` or `--key-test`: `dasha` with nothing to
 run shows its usage and an error.
 
-`-d` and `-m` are kept in `~/.dasha/settings.toml`, as Settings...
+`-d` and `-m` are kept in `~/.dasha/settings.toml`, as Config...
 keeps them, so you need give them only once: `dasha desktop -d 16` starts in
 16 colours from then on. `-d auto` goes back to letting Dasha Framework decide,
-and `` Alt+` `` or Settings... stops showing the mouse.
+and `` Alt+` `` or Config... stops showing the mouse.
 
 If something goes wrong inside Dasha Framework itself, it writes the details to a
 log in `~/.dasha/logs/`, tells you where, and carries on, so that your
@@ -276,8 +276,8 @@ applications and their work are not lost. If it says so, save your work and
 restart Dasha Framework, and please report the log.
 
 If arrow keys or function keys sometimes act as Escape over a slow SSH
-connection, raise how long Escape waits for the rest of a key (Settings...,
-the Desktop page; 100 ms by default). If a shortcut does not work in your
+connection, raise how long Escape waits for the rest of a key (Config...,
+the Behaviour page; 100 ms by default). If a shortcut does not work in your
 terminal or over SSH (Alt keys often do not), you can remap it: see [docs/shortcuts.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/shortcuts.md).
 To see exactly what your terminal sends for each key, run:
 
@@ -288,24 +288,24 @@ dasha --key-test
 For a terminal without colour, run `dasha desktop --monochrome` (or `--no-color`), or set
 `NO_COLOR` to keep colour out altogether (the themes cannot be changed until
 it is removed). To change the colours while Dasha Framework is running, choose a
-theme from the system menu's Themes: Default, Dark, Monochrome, Vision, or one of
+theme in Config... (from the system menu): Default, Dark, Monochrome, Vision, or one of
 your own in `~/.dasha/themes/` (see [docs/colours.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/colours.md)).
 Menus drop down, and windows zoom as they are minimised, maximised and
-restored. To turn these animations off, or back on, choose Animations from
-the system menu.
+restored. To turn these animations off, or back on, use the Behaviour page of
+Config... in the system menu.
 
 If your terminal shows no mouse pointer, press `` Alt+` `` (or run
 `dasha desktop -m`) to show where the mouse is: the cell under it is
 inverted. Press `` Alt+` `` again to stop. Dasha Framework remembers the choice.
 
 To run commands without shutting Dasha Framework down, press Alt+F12 or choose
-Command prompt from the system menu. Your own screen and shell come back:
+Prompt from the system menu. Your own screen and shell come back:
 `cmd.exe` on Windows (`COMSPEC`), or `$SHELL` elsewhere. Type `exit` to
 return to the desktop exactly as you left it. Your applications keep
 running meanwhile.
 
 Everything above can also be changed from within Dasha Framework: choose
-Settings... from the system menu. Its pages cover the theme and each part of
+Config... from the system menu. Its pages cover the theme and each part of
 the screen's colours (RGB colours included), the keyboard shortcuts,
 animations, how colours are drawn, showing the mouse and the
 applications to start with the desktop, and installing and uninstalling
