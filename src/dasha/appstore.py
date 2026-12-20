@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -244,6 +244,30 @@ def _environment(
     return path, True
 
 
+def _keeping_edits(
+    app: AppEntry, previous: Receipt | None
+) -> tuple[AppEntry, tuple[str, ...]]:
+    """What the user changed in Settings, kept over what the catalogue says.
+
+    :param app: The entry that the catalogue gives.
+    :param previous: What an earlier install left, if anything.
+    :returns: The entry, and which of its settings are the user's.
+    """
+    if previous is None or not previous.edited:
+        return app, ()
+    try:
+        current = registry.read_manifest(registry.MANIFEST_FOLDER / f"{app.id}.toml")
+    except registry.ManifestError:
+        return app, ()
+    kept = {
+        key: getattr(current, key)
+        for key in previous.edited
+        # An environment of the catalogue's own is not one the user may replace.
+        if key != "venv" or app.venv is None
+    }
+    return replace(app, **kept), tuple(kept)
+
+
 def _commit(
     entry: CatalogueEntry,
     *,
@@ -251,6 +275,7 @@ def _commit(
     venv: Path | None,
     catalogue_url: str,
     staging: Path,
+    previous: Receipt | None,
 ) -> Receipt:
     """Put what was built in place, and record it.
 
@@ -259,6 +284,7 @@ def _commit(
     :param venv: Its virtual environment, if any.
     :param catalogue_url: The index it came from.
     :param staging: The staging folder, for the files that it replaces.
+    :param previous: What an earlier install left, if anything.
     """
     final = receipts.files_path(entry.id)
     target = entry.target
@@ -274,6 +300,7 @@ def _commit(
         single_instance=entry.single_instance,
         group=entry.group,
     )
+    app, edited = _keeping_edits(app, previous)
     old: Path | None = None
     try:
         if entry.keeps_files:
@@ -290,6 +317,7 @@ def _commit(
             installed=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             venv=venv is not None,
             files=entry.keeps_files,
+            edited=edited,
         )
         receipts.write_receipt(receipt)
     except BaseException:
@@ -360,6 +388,7 @@ def install_entry(
             venv=venv,
             catalogue_url=catalogue_url,
             staging=staging,
+            previous=previous,
         )
         done = True
         return receipt
