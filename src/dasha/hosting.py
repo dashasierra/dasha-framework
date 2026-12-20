@@ -968,6 +968,7 @@ class AppServer:
             theme=theme.theme_to_json(theme.current_theme(), version=agreed),
             theme_name=self.manager.theme_name,
             shortcuts=self.manager.shortcuts.shared,
+            submenu_delay=round(self.manager.submenu_delay * 1000),
             key_releases=Widget.key_releases,
         )
 
