@@ -20,6 +20,16 @@ dasha install-app path/to/app.py
 
 It then appears in the Applications menu, and can be started with `dasha` and its id or its name, in any case: on its own (`dasha notepad`, or `dasha Notepad`), or on the desktop (`dasha-desktop notepad`, or `dasha desktop notepad`). No application can have the id `desktop`. `dasha list-apps` lists what is installed. The [Applications page of Settings](settings.md#applications) manages them too.
 
+## Changing an installed application
+
+Choose it in the list on the [Applications page of Settings](settings.md#applications) and press **Edit...** (or double-click it, press Enter, or right-click it and choose **Edit...**) to change its name in the menu, the group (submenu) it is listed in, whether only one copy may run at a time, and the virtual environment it runs with. It takes effect at once, and does not touch a copy that is already running. Its id, and what it runs, cannot be changed here: to run something else, uninstall it and install the other. An environment you choose must have a Python in it, and, for an application that is a module, must be able to import it. Leave it blank to run with the Python that runs Dasha Framework. The environment an application was installed with is not deleted when you stop using it.
+
+An application that came from the catalogue keeps your changes when it is updated, or got again with **Reinstall**: what you changed stays, and what you did not follows the catalogue. The virtual environment that the catalogue made for an application is its own, so it is shown but cannot be changed, because an update installs into it. An application from the catalogue that has no environment of its own, such as a script, can be given one; if a later version needs an environment, the catalogue's is used instead.
+
+Right-clicking an application (or pressing Shift+F10) pops up a menu with **Edit...** and **Uninstall**, headed by the application's name (cut short after 20 characters) so that it is clear which one it is for.
+
+From a command prompt, edit the application's file in `.dasha/apps` instead (see [Where applications are kept](#where-applications-are-kept)).
+
 ## Browsing the catalogue
 
 **Browse...** on the [Applications page of Settings](settings.md#applications) lists the applications in the catalogue, a public list kept on GitHub. Type in the **Search** box to narrow the list, choose an application to read about it, and press **Get** (or Enter). Before anything is installed you are shown who made it and where its code comes from, and asked: installing runs the application's code, as any program does.
@@ -30,7 +40,7 @@ From a command prompt, `dasha search-apps`, `dasha get-app` and `dasha update-ap
 
 ## Where applications are kept
 
-Everything is in the `.dasha` folder in your home folder (`C:\Users\your name\.dasha` on Windows). An application that needs packages has a virtual environment of its own in `venvs`, in a folder named for the application, and a script's files are in `files`. **Uninstall** removes them. The virtual environment is made with the Python that runs Dasha Framework, or with `--python PATH` on `dasha get-app`, and must be Python 3.12 or newer. An application whose own minimum Python is newer than that one is shown as **Unusable**, and is not installed: Dasha Framework does not install a Python for it. If you have a newer one, use `dasha get-app NAME --python PATH`.
+Everything is in the `.dasha` folder in your home folder (`C:\Users\your name\.dasha` on Windows). An application that needs packages has a virtual environment of its own in `venvs`, in a folder named for the application, and a script's files are in `files`. **Uninstall** removes them, unless another application runs in the same virtual environment, which is then left. The virtual environment is made with the Python that runs Dasha Framework, or with `--python PATH` on `dasha get-app`, and must be Python 3.12 or newer. An application whose own minimum Python is newer than that one is shown as **Unusable**, and is not installed: Dasha Framework does not install a Python for it. If you have a newer one, use `dasha get-app NAME --python PATH`.
 
 ## More catalogues
 
