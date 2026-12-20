@@ -17,10 +17,10 @@ The users of your application can remap any shortcut themselves, without
 any change to the application, as long as it checks keys against the
 shortcuts in effect. [In your application](#in-your-application) says how.
 
-## Changing shortcuts in Settings...
+## Changing shortcuts in Config...
 
 To change shortcuts without editing a file, open the system menu and choose
-**Settings...**, then the **Shortcuts** page. It lists every action with its
+**Config...**, then the **Shortcuts** page. It lists every action with its
 keys, and says what the highlighted action does.
 
 - **Add key...** (or a double-click on the action) adds a key to the
@@ -90,7 +90,7 @@ The system menu shows the first key bound to `exit` beside Shutdown.
 `show_mouse` (`` Alt+` `` by default) and `command_prompt` (Alt+F12) work
 wherever the focus is, even in a dialog or an application's window, so a key
 bound to either reaches no window. The one exception is Add key... in
-Settings..., which takes every key, so that they too can be added. The
+Config..., which takes every key, so that they too can be added. The
 system menu shows the first key bound to `command_prompt` beside Command
 prompt.
 
