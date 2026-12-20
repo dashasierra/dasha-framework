@@ -880,6 +880,20 @@ class SettingsProblemTests(Configuration):
         self.assertEqual(self.manager.asked, ["Configuration"])
         self.assertIsNone(dialog.result)
 
+    def test_installing_is_single_instance_unless_unchecked(self) -> None:
+        """Single Instance: Enabled is on, in the column of the name and group."""
+        dialog = InstallDialog()
+        self.assertEqual(dialog.single.labels, ["&Enabled"])
+        self.assertEqual([dialog.single.checked[0]], [True])
+        self.assertEqual(dialog.single.rect.column, dialog.name_box.rect.column)
+        self.assertEqual(dialog.single.rect.column, dialog.group_box.rect.column)
+        label = next(
+            w
+            for w in dialog.options.children
+            if isinstance(w, Label) and w.text == "Single Instance"
+        )
+        self.assertEqual(label.rect.row, dialog.single.rect.row)
+
     def test_replacing_a_file_is_asked_first(self) -> None:
         """Saving over a file asks first; No keeps it."""
         path = self.home / "mine.json"
