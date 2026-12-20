@@ -1,7 +1,10 @@
 """Tests for fetching files."""
 
+# pylint: disable=protected-access
+
 import hashlib
 import http.server
+import http.client
 import os
 import ssl
 import tempfile
@@ -11,6 +14,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from unittest import mock
+import socket
 
 from dasha import net
 from dasha.net import NetError
@@ -509,6 +513,96 @@ class CacheTests(ServerTests):
         self.serve(body=b"small")
         got = net.fetch_cached(self.url(), self.cache, limit=50, max_age=3600)
         self.assertEqual(got.body, b"small")
+
+
+class DescribeTests(unittest.TestCase):
+    """Saying what went wrong with a transfer."""
+
+    def test_no_answer(self) -> None:
+        """Too slow."""
+        self.assertIn("in time", net._describe(TimeoutError()))
+        self.assertIn("in time", net._describe(socket.timeout()))
+
+    def test_a_reply_that_makes_no_sense(self) -> None:
+        """Not understood."""
+        problem = net._describe(http.client.BadStatusLine("what"))
+        self.assertIn("not understood", problem)
+
+
+class StreamTests(unittest.TestCase):
+    """A body that fails as it arrives."""
+
+    def test_the_connection_dropping(self) -> None:
+        """Says so."""
+        response = mock.Mock()
+        response.headers = {}
+        response.read.side_effect = ConnectionResetError("reset")
+        with self.assertRaises(net.NetError):
+            list(net._stream(response, 100, 10))
+
+
+class DownloadErrorTests(unittest.TestCase):
+    """A download the server refuses."""
+
+    def test_an_http_error_is_explained(self) -> None:
+        """Even the one that is not turned into a net error earlier."""
+        error = urllib.error.HTTPError("http://127.0.0.1/", 304, "x", {}, None)  # type: ignore[arg-type]
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.object(net, "_open", side_effect=error):
+                with self.assertRaises(net.NetError):
+                    net.download("http://127.0.0.1/", Path(folder, "file"), sha256=None)
+
+
+class CachedFetchTests(unittest.TestCase):
+    """Keeping a copy when the file cannot be checked."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(folder.cleanup)
+        self.cache = Path(folder.name, "index.json")
+
+    def test_told_nothing_changed_with_nothing_kept(self) -> None:
+        """Cannot be right."""
+        with mock.patch.object(
+            net, "fetch", return_value=net.Fetched(b"", not_modified=True)
+        ):
+            with self.assertRaises(net.NetError):
+                net.fetch_cached("https://example.com/", self.cache)
+
+    def test_a_kept_copy_whose_age_is_unknown(self) -> None:
+        """Asked about all the same."""
+        self.cache.write_bytes(b"old")
+        with (
+            mock.patch.object(Path, "stat", side_effect=OSError),
+            mock.patch.object(net, "_read_cache", return_value=(b"old", None)),
+            mock.patch.object(net, "fetch", return_value=net.Fetched(b"new")),
+        ):
+            got = net.fetch_cached("https://example.com/", self.cache, max_age=60)
+        self.assertEqual(got.body, b"new")
+
+    def test_a_copy_that_cannot_be_freshened(self) -> None:
+        """Used all the same."""
+        self.cache.write_bytes(b"old")
+        with (
+            mock.patch.object(os, "utime", side_effect=OSError),
+            mock.patch.object(
+                net, "fetch", return_value=net.Fetched(b"", not_modified=True)
+            ),
+        ):
+            got = net.fetch_cached("https://example.com/", self.cache)
+        self.assertEqual(got.body, b"old")
+
+
+class DownloadGapTests(unittest.TestCase):
+    """Downloads that cannot be saved."""
+
+    def test_a_folder_that_cannot_be_made(self) -> None:
+        """Said, with nothing to tidy up."""
+        with tempfile.TemporaryDirectory() as folder:
+            blocker = Path(folder, "file")
+            blocker.write_text("x", encoding="utf-8")
+            with self.assertRaisesRegex(net.NetError, "cannot save"):
+                net.download("https://example.com/x", blocker / "out", sha256=None)
 
 
 if __name__ == "__main__":

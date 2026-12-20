@@ -1,9 +1,13 @@
 """Tests for Window drawing."""
 
+# pylint: disable=protected-access
+
 import unittest
+from unittest import mock
 
 from dasha.canvas import Canvas, Rect
 from dasha.window import DOUBLE, SINGLE, Window
+from dasha.widgets import Button
 
 
 class WindowTests(unittest.TestCase):
@@ -57,6 +61,50 @@ class WindowTests(unittest.TestCase):
         """A window must be large enough for its frame."""
         with self.assertRaises(ValueError):
             Window("x", Rect(0, 0, 1, 5))
+
+
+class WindowEdgeTests(unittest.TestCase):
+    """Windows on their own."""
+
+    def setUp(self) -> None:
+        self.window = Window("W", Rect(1, 2, 8, 30))
+
+    def test_restoring_one_that_is_not_maximised(self) -> None:
+        """Left as it is."""
+        self.window.unmaximise()
+        self.assertEqual(self.window.rect, Rect(1, 2, 8, 30))
+        self.assertEqual(self.window.restored_rect, Rect(1, 2, 8, 30))
+
+    def test_focus_with_nothing_to_focus(self) -> None:
+        """Nothing happens."""
+        self.window.focus_next()
+        self.window.focus_next(-1)
+
+    def test_its_shadow(self) -> None:
+        """Beside and below it."""
+        self.assertEqual(len(self.window.shadow_rects), 2)
+
+
+class WindowFocusAndScrollTests(unittest.TestCase):
+    """Windows, in the rarer cases."""
+
+    def test_the_first_focus(self) -> None:
+        """Nothing loses it."""
+        window = Window("W", Rect(1, 2, 8, 30))
+        button = window.add(Button("&Go", 1, 1))
+        window._focus = None
+        window.focus(button)
+        self.assertIs(window.focused, button)
+
+    def test_a_horizontal_scroll_bar_pressed(self) -> None:
+        """Scrolls sideways."""
+        window = Window("W", Rect(1, 2, 8, 30))
+        scroll_bar = mock.Mock()
+        scroll_bar.vertical = False
+        scroll_bar.step.return_value = 2
+        with mock.patch.object(window, "scroll_by") as scrolled:
+            window.press_scroll_bar(scroll_bar, "arrow")
+        scrolled.assert_called_once_with(0, 2)
 
 
 if __name__ == "__main__":

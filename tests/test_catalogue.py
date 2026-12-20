@@ -603,5 +603,23 @@ class UseTests(unittest.TestCase):
         )
 
 
+class CatalogueSearchTests(unittest.TestCase):
+    """Ranking the matches."""
+
+    def test_the_start_of_a_name_comes_before_the_middle(self) -> None:
+        """A name that starts with the word is the better match."""
+        entries = [
+            parse_entry(entry(id="pad", name="Notepad", summary="Edit")),
+            parse_entry(entry(id="notes", name="Notes", summary="Jot")),
+            parse_entry(entry(id="other", name="Other", summary="Jot a note")),
+        ]
+        found = [match.id for match in catalogue.search(entries, "note")]
+        self.assertEqual(found[-1], "other")
+        found = [match.id for match in catalogue.search(entries, "ote")]
+        self.assertEqual(sorted(found), ["notes", "other", "pad"])
+        found = [match.id for match in catalogue.search(entries, "pad")]
+        self.assertEqual(found, ["pad"])
+
+
 if __name__ == "__main__":
     unittest.main()

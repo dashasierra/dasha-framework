@@ -15,7 +15,7 @@ from dasha.shell import shell_command
 from dasha.shortcuts import Shortcuts
 from dasha.style import BLACK, DEFAULT, RED, WHITE, Style
 from dasha.widgets import Grow, TerminalView
-from dasha.widgets.terminalview import FEED_LIMIT, shown_text
+from dasha.widgets.terminalview import FEED_LIMIT, shown_text, _without_paste_ends
 from dasha.window import Window
 
 PATIENCE = 20.0
@@ -601,6 +601,14 @@ class RealProgramTests(unittest.TestCase):
         pump(manager, lambda: bool(ended))
         self.assertEqual(ended, [0])
         self.assertIn("real output", view.screen.text(view.screen.rows))
+
+
+class PasteTests(unittest.TestCase):
+    """Text pasted into a terminal."""
+
+    def test_text_with_no_end_marker(self) -> None:
+        """As it is."""
+        self.assertEqual(_without_paste_ends("plain text"), "plain text")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,8 @@
 """Tests for applications in their own processes."""
 
+# pylint: disable=too-many-lines
+# pylint: disable=protected-access
+
 import os
 import stat
 import tempfile
@@ -11,6 +14,8 @@ from multiprocessing.connection import Connection
 from pathlib import Path
 from typing import cast
 from unittest.mock import patch
+from unittest import mock
+import subprocess
 
 from dasha.canvas import Canvas, Rect
 from dasha.client import ClientManager, encode_menus
@@ -19,8 +24,8 @@ from dasha.dialog import Dialog, confirm, information
 from dasha.widgets import Button, TextBox
 from dasha.events import MouseEvent
 from dasha.help import DESKTOP_PAGES, HelpDialog
-from dasha.hosting import AppHost, AppServer
-from dasha.remote import RemoteWindow
+from dasha.hosting import AppHost, AppServer, _local_path
+from dasha.remote import RemoteWindow, MAX_MENU_ITEMS
 from dasha.manager import PresentationManager
 from dasha.menu import Menu, MenuItem, separator
 from dasha.protocol import (
@@ -43,6 +48,9 @@ from dasha.protocol import (
 from dasha.shortcuts import Shortcuts
 from dasha.style import BLUE, CYAN, Style
 from dasha.terminal import Terminal
+from dasha.window import Window
+from dasha import hosting, protocol
+from dasha.processes import ProcessTree
 from tests.hosted_apps import Broken, Hello, Helpful
 from tests.support import hosted, pipe, serving, tests_importable
 from tests.test_manager import FakeTerminal
@@ -939,6 +947,408 @@ class ListenerTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertGreaterEqual(len(tries), 2)
         self.assertLessEqual(len(tries), 8)
+
+
+class ManagerTests(ClientCase):
+    """The application's side."""
+
+    def test_removing_a_window_that_was_never_told(self) -> None:
+        """Nothing to close on the desktop."""
+        window = Window("Quiet", Rect(1, 1, 5, 20))
+        PresentationManager.add(self.manager, window)
+        drain(self.desktop)
+        self.manager.remove(window)
+        self.assertEqual(drain(self.desktop), [])
+
+    def test_a_dialog_already_shown(self) -> None:
+        """Not added again."""
+        dialog = Dialog("Hello", 20, 5)
+        self.manager.add(dialog)
+        self.manager._running = False
+        self.assertIsNone(self.manager.execute(dialog))
+
+    def test_a_dialog_removed_while_it_waits(self) -> None:
+        """Not removed twice."""
+        dialog = Dialog("Hello", 20, 5)
+
+        def answer() -> None:
+            self.manager.remove(dialog)
+            dialog.result = "ok"
+
+        with mock.patch.object(self.manager, "pump", side_effect=answer):
+            self.assertEqual(self.manager.execute(dialog), "ok")
+
+    def test_serving_after_the_connection_closed(self) -> None:
+        """Nothing more is said."""
+        self.manager.connection.close()
+        with mock.patch.object(self.manager, "_now_running"):
+            self.manager._running = False
+            self.manager.serve()
+
+    def test_pumping_when_not_running(self) -> None:
+        """Does not wait."""
+        self.manager._running = False
+        self.manager.pump()
+
+    def test_telling_of_a_window_not_known_yet(self) -> None:
+        """Nothing to update."""
+        self.manager._told(Window("New", Rect(0, 0, 5, 20)), title="x")
+
+    def test_input_of_a_kind_it_does_not_know(self) -> None:
+        """Ignored."""
+        self.manager._input(self.window, "something", {})
+
+    def test_a_scroll_that_a_widget_takes(self) -> None:
+        """Not scrolled by the window."""
+        message = {"event": encode_mouse(MouseEvent("scroll", "up", 1, 1))}
+        with (
+            mock.patch.object(self.window, "handle_mouse", return_value=True),
+            mock.patch.object(self.window, "scroll_by") as scrolled,
+        ):
+            self.manager._input(self.window, "mouse", message)
+        scrolled.assert_not_called()
+
+
+class RemoteTests(DesktopCase):
+    """Windows and applications of other processes."""
+
+    def test_a_row_that_is_not_there(self) -> None:
+        """Ignored."""
+        window = self.open()
+        window.apply_paint(
+            {"type": "paint", "id": 1, "size": [28, 4], "styles": [],
+             "rows": [[99, [["x", 0]]]], "cursor": None}
+        )  # fmt: skip
+
+    def test_a_row_wider_than_the_window(self) -> None:
+        """Clipped."""
+        window = self.open(rect=[2, 2, 6, 10], content=[28, 4])
+        plain = [None, None, False, False, False]
+        self.host.handle(
+            {"type": "paint", "id": 1, "size": [28, 4], "styles": [plain],
+             "rows": [[0, [["x" * 10, 0], ["y" * 18, 0]]]], "cursor": None}
+        )  # fmt: skip
+        window.paint(Canvas(80, 24), True)
+
+    def test_keys_let_go(self) -> None:
+        """Told to the application."""
+        window = self.open()
+        drain(self.app_end)
+        window.handle_key_release("a")
+        self.assertIn({"type": "release", "id": 1, "key": "a"}, drain(self.app_end))
+
+    def test_the_application_itself(self) -> None:
+        """Has its own help, closes as told, and goes when it quits."""
+        application = self.host.application
+        self.assertTrue(application.has_help())
+        window = Window("Gone", Rect(0, 0, 5, 20))
+        application.window_closed(window)
+        with mock.patch.object(self.host, "stop") as stop:
+            application.quit()
+        stop.assert_called_once_with()
+
+
+class LocalPathTests(unittest.TestCase):
+    """Which paths are whole ones on this computer."""
+
+    def test_a_null_character(self) -> None:
+        """Never a path."""
+        self.assertFalse(_local_path("a\0b"))
+
+
+class RequestTests(DesktopCase):
+    """What an application may ask of the desktop."""
+
+    def test_exit_and_moving(self) -> None:
+        """Passed to the desktop."""
+        window = self.open()
+        self.manager.switch_to(self.host.application)
+        for op, method in (
+            ("exit", "request_exit"),
+            ("move", "start_moving"),
+            ("resize", "start_resizing"),
+        ):
+            with self.subTest(op=op):
+                with mock.patch.object(self.manager, method) as called:
+                    self.host._request(window, op)
+                called.assert_called_once()
+
+    def test_a_minimised_window_is_restored_to_the_front(self) -> None:
+        """Shown."""
+        window = self.open()
+        self.manager.minimise(window)
+        self.assertIn(window, self.manager.minimised)
+        self.host._show(window)
+        self.assertNotIn(window, self.manager.minimised)
+
+
+class MenuTests(DesktopCase):
+    """Menus from an application."""
+
+    def test_too_many_items(self) -> None:
+        """Refused."""
+        data = {
+            "title": "Big",
+            "items": [{"separator": True}] * (MAX_MENU_ITEMS + 1),
+        }
+        with self.assertRaises(ProtocolError):
+            self.host._menu(data, [], set(), [0])
+
+
+class ScrollTests(DesktopCase):
+    """Scrolling by the desktop."""
+
+    def test_scrolling_is_told(self) -> None:
+        """The application is told where its window was scrolled to."""
+        window = self.open()
+        drain(self.app_end)
+        window.scroll_row = 3
+        self.host.flush()
+        self.assertIn(
+            {"type": "scroll", "id": 1, "row": 3, "column": 0}, drain(self.app_end)
+        )
+
+
+class ThemeTests(DesktopCase):
+    """A theme from an application."""
+
+    def test_the_colours_are_locked(self) -> None:
+        """Ignored."""
+        with (
+            mock.patch.object(
+                type(self.manager), "colours_locked", new=True, create=True
+            ),
+            mock.patch.object(self.manager, "use_theme") as use,
+        ):
+            self.host._use_theme_settings({})
+        use.assert_not_called()
+
+    def test_a_theme_that_does_not_work(self) -> None:
+        """Said so, not used."""
+        with (
+            mock.patch.object(
+                type(self.manager), "can_show_dialogs", new_callable=mock.PropertyMock
+            ) as can_show,
+            mock.patch.object(self.manager, "execute") as execute,
+            mock.patch.object(self.manager, "use_theme") as use,
+        ):
+            can_show.return_value = True
+            self.host._use_theme_settings({"base": "no such base"})
+        execute.assert_called_once()
+        use.assert_not_called()
+
+
+class EndingTests(DesktopCase):
+    """Ending an application."""
+
+    def test_stopping_one_that_never_connected(self) -> None:
+        """Finished at once."""
+        host = AppHost(self.server, "x:Y", "Y")
+        host.stop()
+        self.assertTrue(host.stopping)
+        self.assertTrue(host.ended)
+
+    def test_a_window_that_has_gone_already(self) -> None:
+        """Left alone."""
+        window = self.open()
+        self.manager.remove(window)
+        self.host.finish(crashed=False)
+        self.assertEqual(self.host.windows, {})
+
+    def test_a_process_that_will_not_end(self) -> None:
+        """Killed."""
+        process = mock.Mock()
+        process.poll.return_value = None
+        process.wait.side_effect = subprocess.TimeoutExpired("x", 1)
+        self.host.process = process
+        self.host.tree = mock.Mock()
+        self.host.finish(crashed=False)
+        self.host.tree.kill.assert_called_once_with()
+
+    def test_stopping_all_when_one_will_not_end(self) -> None:
+        """Killed, and the rest goes on."""
+        process = mock.Mock()
+        process.wait.side_effect = subprocess.TimeoutExpired("x", 1)
+        self.host.process = process
+        self.host.tree = mock.Mock()
+        tree = self.host.tree
+        self.server.stop_all(wait=0)
+        tree.kill.assert_called_once_with()
+
+    def test_stopping_all_with_a_listener_that_cannot_be_reached(self) -> None:
+        """Closed all the same."""
+        listener = mock.Mock()
+        self.server._listener = listener
+        with mock.patch.object(hosting, "Client", side_effect=OSError):
+            self.server.stop_all(wait=0)
+        listener.close.assert_called_once_with()
+
+
+class StartTests(DesktopCase):
+    """Starting applications."""
+
+    def test_a_program_that_is_not_there(self) -> None:
+        """Reported with the system's words, or the error's own."""
+        with (
+            mock.patch.object(
+                AppHost, "start", side_effect=FileNotFoundError("no python")
+            ),
+            mock.patch.object(self.server, "_listen"),
+        ):
+            self.assertIsNone(self.server.start("x:Y", "Y"))
+        self.assertEqual(
+            self.server.notices[-1], ("Cannot start", "Cannot start Y:\nno python")
+        )
+
+
+class GreetingTests(DesktopCase):
+    """Applications that say hello."""
+
+    def test_an_application_this_desktop_did_not_start(self) -> None:
+        """Refused."""
+        here, there = pipe()
+        self.server._greet(
+            there, {"type": "hello", "version": PROTOCOL_VERSION, "token": "nobody"}
+        )
+        refused = drain(here)
+        self.assertEqual([message["type"] for message in refused], ["refuse"])
+        self.assertIn("not started", str(refused[0]))
+
+
+class MoreRequestTests(DesktopCase):
+    """More of what an application may ask of the desktop."""
+
+    def test_a_window_taken_from_the_desktop(self) -> None:
+        """Left alone, whatever is asked of it."""
+        window = self.open()
+        self.manager.remove(window)
+        self.host._show(window)
+        self.host.handle(self.state(title="Changed"))
+        self.host._request(window, "minimise")
+        self.host.handle({"type": "close", "id": 1})
+        self.assertNotIn(window, self.manager.windows)
+
+    def test_a_window_behind_a_dialog_is_not_brought_forward(self) -> None:
+        """Left where it is."""
+        window = self.open()
+        self.manager.switch_to(self.host.application)
+        with (
+            mock.patch.object(self.manager, "must_wait", return_value=True),
+            mock.patch.object(self.host, "_show") as show,
+        ):
+            self.host._request(window, "front")
+        show.assert_not_called()
+
+    def test_a_request_it_does_not_know(self) -> None:
+        """Ignored."""
+        window = self.open()
+        self.manager.switch_to(self.host.application)
+        self.host._request(window, "no such request")
+
+
+class MoreEndingTests(DesktopCase):
+    """More of ending applications."""
+
+    def test_stopping_asks_it_to_quit(self) -> None:
+        """Told."""
+        drain(self.app_end)
+        self.host.stop()
+        self.assertIn({"type": "quit"}, drain(self.app_end))
+
+    def test_a_process_that_will_not_end_and_has_no_tree(self) -> None:
+        """Nothing to kill."""
+        process = mock.Mock()
+        process.poll.return_value = None
+        process.wait.side_effect = subprocess.TimeoutExpired("x", 1)
+        self.host.process = process
+        self.host.tree = None
+        self.host.finish(crashed=False)
+        self.assertTrue(self.host.ended)
+
+    def test_stopping_all_when_one_has_no_tree(self) -> None:
+        """Nothing to kill."""
+        process = mock.Mock()
+        process.wait.side_effect = subprocess.TimeoutExpired("x", 1)
+        self.host.process = process
+        self.host.tree = None
+        self.server.stop_all(wait=0)
+        self.assertEqual(self.server.hosts, [])
+
+    def test_a_listener_that_is_gone(self) -> None:
+        """Accepting ends at once."""
+        self.server._listener = None
+        self.server._accept_all()
+
+
+class AnswerTests(DesktopCase):
+    """Asking about applications that do not answer."""
+
+    def ask(self, answer: str | None) -> None:
+        """Ask about the application, and have the user answer.
+
+        :param answer: The answer.
+        """
+        self.server._closing = {self.host}
+        self.server._then = print
+        with mock.patch.object(self.manager, "execute", return_value=answer):
+            self.server.ask_about(self.host)
+
+    def test_waiting(self) -> None:
+        """Carries on."""
+        self.ask("wait")
+        self.assertIsNotNone(self.server._closing)
+
+    def test_cancelling(self) -> None:
+        """Gives up closing."""
+        self.ask("cancel")
+        self.assertIsNone(self.server._closing)
+
+    def test_the_last_answer_with_nothing_to_do_next(self) -> None:
+        """Just done."""
+        self.server._closing = {self.host}
+        self.server._then = None
+        self.server.answered(self.host, True)
+        self.assertIsNone(self.server._closing)
+
+
+class StartingTests(DesktopCase):
+    """Starting the process."""
+
+    def test_an_error_that_is_not_a_missing_file(self) -> None:
+        """The system's words."""
+        with (
+            mock.patch.object(
+                AppHost, "start", side_effect=PermissionError(13, "Permission denied")
+            ),
+            mock.patch.object(self.server, "_listen"),
+        ):
+            self.assertIsNone(self.server.start("x:Y", "Y"))
+        self.assertEqual(
+            self.server.notices[-1],
+            ("Cannot start", "Cannot start Y:\nPermission denied"),
+        )
+
+    def test_a_process_that_has_gone_before_it_is_told_its_key(self) -> None:
+        """Noticed later."""
+        tree = mock.Mock()
+        tree.process.stdin.write.side_effect = OSError
+        host = AppHost(self.server, "x:Y", "Y")
+        with tempfile.TemporaryDirectory() as folder:
+            self.server.log_folder = Path(folder)
+            with mock.patch.object(ProcessTree, "start", return_value=tree):
+                host.start()
+        self.assertIs(host.process, tree.process)
+
+
+class CloseConnectionTests(unittest.TestCase):
+    """Closing connections."""
+
+    def test_closing_one_closed_already(self) -> None:
+        """Nothing to say."""
+        connection = mock.Mock()
+        connection.close.side_effect = OSError
+        protocol.close(connection)
+        connection.close.assert_called_once_with()
 
 
 if __name__ == "__main__":

@@ -1,9 +1,12 @@
 """Tests for unpacking archives."""
 
+# pylint: disable=protected-access
+
 import os
 import stat
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 from pathlib import Path
 
@@ -177,3 +180,27 @@ class Unpacking(unittest.TestCase):
         self.refused("not a usable zip")
         self.zip.unlink()
         self.refused("cannot unpack")
+
+
+class ArchiveTests(unittest.TestCase):
+    """Unpacking."""
+
+    def test_a_path_that_leaves_the_folder(self) -> None:
+        """Refused, whatever the checks before said."""
+        with tempfile.TemporaryDirectory() as folder:
+            made = Path(folder, "a.zip")
+            with zipfile.ZipFile(made, "w") as zipped:
+                zipped.writestr("top/file.txt", "x")
+            with zipfile.ZipFile(made) as zipped:
+                member = zipped.infolist()[0]
+                with mock.patch.object(
+                    archive, "_members", return_value=[(member, "../escape.txt")]
+                ):
+                    with self.assertRaises(archive.ArchiveError):
+                        archive._extract(
+                            zipped,
+                            Path(folder, "out"),
+                            subdir="",
+                            max_files=10,
+                            max_bytes=100,
+                        )

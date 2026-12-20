@@ -17,7 +17,7 @@ from dasha.style import Style
 from dasha.terminal import Terminal
 from dasha.theme import BASES, apply_theme, current_theme
 from dasha.window import Window
-from tests.support import without_styles
+from tests.support import without_styles, isolated_home
 from tests.test_manager import FakeTerminal
 
 ALT_F4 = "\x1b[1;3S"
@@ -691,6 +691,69 @@ class WhenRunningTests(unittest.TestCase):
         manager.call_when_running(lambda: called.append("too late"))
         run(manager, [])
         self.assertEqual(called, [])
+
+
+class Bare(Application):
+    """An application that does nothing."""
+
+
+class ApplicationTests(unittest.TestCase):
+    """Applications that are not on a desktop."""
+
+    def setUp(self) -> None:
+        self.window = Window("W", Rect(0, 0, 5, 20))
+
+    def test_no_desktop(self) -> None:
+        """Nothing is frontmost, and nothing is closed."""
+        application = Bare()
+        self.assertIsNone(application.active_window)
+        application.close(self.window)
+        application.window_closed(self.window)
+        application.windows.append(self.window)
+        application.is_running = True
+        application.quit()
+        self.assertEqual(application.windows, [])
+
+    def test_a_window_that_is_on_another_desktop(self) -> None:
+        """Left where it is."""
+        manager = PresentationManager()
+        application = manager.launch(Bare)
+        application.windows.append(self.window)
+        application.quit()
+        self.assertEqual(application.windows, [])
+
+
+class QuitsAtOnce(Application):
+    """An application that ends as it starts."""
+
+    def start(self) -> None:
+        self.quit()
+
+
+class RunTests(unittest.TestCase):
+    """Running an application on its own."""
+
+    def setUp(self) -> None:
+        isolated_home(self)
+
+    def test_one_that_ends_as_it_starts(self) -> None:
+        """Nothing to show, and nothing wrong."""
+        terminal = FakeTerminal([""], sizes=[(80, 24)])
+        self.assertEqual(QuitsAtOnce().run(cast(Terminal, terminal)), 0)
+
+    def test_on_the_real_terminal_with_nothing_going_wrong(self) -> None:
+        """Nothing is said afterwards."""
+        terminal = mock.MagicMock()
+        terminal.__enter__.return_value = terminal
+        terminal.size.return_value = (80, 24)
+        with (
+            mock.patch("dasha.terminal.Terminal", return_value=terminal),
+            mock.patch.object(PresentationManager, "run") as ran,
+            mock.patch("dasha.application.say") as say,
+        ):
+            self.assertEqual(Bare().run(), 0)
+        ran.assert_called_once()
+        say.assert_not_called()
 
 
 if __name__ == "__main__":

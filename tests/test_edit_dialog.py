@@ -8,6 +8,8 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
+import unittest
+import tempfile
 
 from dasha import install, receipts, registry
 from dasha.catalogue import Source
@@ -501,3 +503,31 @@ class ContextMenuTests(Configuration):
         self.assertEqual(self.manager.asked, ["Uninstall"])
         self.assertFalse((self.home / "apps" / "tetris.toml").exists())
         self.assertTrue((self.home / "apps" / "snake.toml").exists())
+
+
+class EditDialogGapTests(unittest.TestCase):
+    """Editing an application, in the rarer cases."""
+
+    def setUp(self) -> None:
+        self.entry = AppEntry(id="snake", name="Snake", target="snake_game:Snake")
+
+    def test_the_ok_button(self) -> None:
+        """Accepts what was asked for."""
+        dialog = EditDialog(self.entry)
+        dialog.button_pressed(Button("&OK", 0, 0, name="ok"))
+        self.assertEqual(dialog.result, "ok")
+
+    def test_an_environment_that_can_import_it(self) -> None:
+        """Used."""
+        dialog = EditDialog(self.entry)
+        with tempfile.TemporaryDirectory() as folder:
+            python = registry.venv_python(folder)
+            python.parent.mkdir(parents=True, exist_ok=True)
+            python.write_bytes(b"")
+            assert dialog.venv_box is not None
+            dialog.venv_box.text = folder
+            with mock.patch.object(install, "module_found", return_value=True):
+                dialog.accept()
+            self.assertEqual(dialog.result, "ok")
+            assert dialog.entry is not None
+            self.assertEqual(dialog.entry.venv, str(Path(folder).resolve()))

@@ -9,6 +9,7 @@ from dasha.scrollbar import DOWN, LEFT, RIGHT, THUMB, TRACK, UP, ScrollBarLayout
 from dasha.shortcuts import Shortcuts
 from dasha.widgets import Button, Label, ScrollBar
 from dasha.window import Window
+from dasha import scrollbar
 
 
 def press(row: int, column: int) -> MouseEvent:
@@ -356,6 +357,14 @@ class IntoViewTests(unittest.TestCase):
         """Bigger than the window and not showing: in until it fills it."""
         self.assertEqual(self.into_view(0, Rect(15, 0, 20, 5)), 15)
         self.assertEqual(self.into_view(30, Rect(2, 0, 15, 5)), 7)
+
+
+class ScrollBarTrackTests(unittest.TestCase):
+    """Where a track cell is."""
+
+    def test_a_track_of_one_cell(self) -> None:
+        """Always the start."""
+        self.assertEqual(scrollbar.track_value(0, 10, 1), 0)
 
 
 if __name__ == "__main__":

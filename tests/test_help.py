@@ -1,10 +1,12 @@
 """Tests for help."""
 
 # pylint: disable=too-many-lines
+# pylint: disable=protected-access
 
 import re
 import tempfile
 import unittest
+from unittest import mock
 from collections.abc import Callable
 from pathlib import Path
 from typing import cast
@@ -13,7 +15,7 @@ from dasha.application import Application
 from dasha.canvas import Canvas, Rect
 from dasha.client import ClientManager, colours_of, look_of
 from dasha.clipboard import CLIPBOARD
-from dasha.dialog import Dialog, ListPopup, information
+from dasha.dialog import Dialog, ListPopup, information, Popup
 from dasha.events import MouseEvent
 from dasha.help import (
     DESKTOP_PAGES,
@@ -27,6 +29,7 @@ from dasha.help import (
     help_topic_of,
     is_external,
     resolve_link,
+    open_help,
 )
 from dasha.__main__ import _desktop
 from dasha.manager import PresentationManager
@@ -46,6 +49,7 @@ from dasha.theme import (
 )
 from dasha.widgets import Button, GroupBox, Tabs, TextBox, Widget
 from dasha.window import Window
+from dasha import help as help_module
 from tests.support import isolated_home, pipe
 from tests.test_application import Scripted
 from tests.test_hosting import WELCOME
@@ -1518,3 +1522,155 @@ class HostedTests(PagesCase):
         send(self.desktop, "key", id=2, key="escape")
         self.manager.execute(popup)
         self.assertEqual(self.manager.seen, [popup])
+
+
+class HelpTopicTests(unittest.TestCase):
+    """Which help a widget has."""
+
+    def test_a_container_with_no_help_of_its_own(self) -> None:
+        """Left to the window."""
+        window = Window("W", Rect(0, 0, 10, 40))
+        group = window.add(GroupBox("&Group", 0, 0, 30, 5))
+        button = group.add(Button("&Go", 1, 1))
+        window.help = "the-window"
+        window.focus(button)
+        self.assertEqual(help_topic_of(window), "the-window")
+
+
+class UnreadableTests(PagesCase):
+    """Pages that cannot be found or read."""
+
+    def test_a_folder_that_cannot_be_resolved(self) -> None:
+        """No page."""
+        with mock.patch.object(Path, "resolve", side_effect=OSError):
+            self.assertIsNone(self.book.read("index"))
+
+    def test_a_folder_that_cannot_be_listed(self) -> None:
+        """No topics."""
+        with mock.patch.object(Path, "rglob", side_effect=OSError):
+            self.assertEqual(self.book.topics(), [])
+
+    def test_a_folder_named_like_a_page(self) -> None:
+        """Not a topic."""
+        (self.folder / "folder.md").mkdir()
+        self.assertNotIn("folder", self.book.topics())
+
+    def test_a_page_that_cannot_be_opened(self) -> None:
+        """No page."""
+        with mock.patch.object(Path, "open", side_effect=OSError):
+            self.assertIsNone(self.book.read("index"))
+
+    def test_a_page_that_is_not_there_to_search(self) -> None:
+        """Not a result."""
+        self.assertIsNone(self.book._searched("nowhere", ["banana"]))
+
+    def test_a_result_whose_context_is_its_title(self) -> None:
+        """Not said twice."""
+        (self.folder / "title.md").write_text("# Pear\n", encoding="utf-8")
+        results = self.book.search("pear")
+        self.assertIn("Pear", [result.title for result in results])
+        text = self.book.results_page("pear")
+        self.assertNotIn("\n  Pear", text)
+
+
+class ViewGapTests(PagesCase):
+    """A view of the pages."""
+
+    def test_its_smallest_size(self) -> None:
+        """Small."""
+        self.assertEqual(laid_out_view(self.book).min_size(), (12, 3))
+
+    def test_a_history_that_is_full(self) -> None:
+        """The oldest place is forgotten."""
+        view = laid_out_view(self.book)
+        with mock.patch.object(help_module, "MAX_HISTORY", 2):
+            view.go("one")
+            view.go("broken")
+            view.go("user_name")
+        self.assertEqual(len(view._history), 2)
+
+    def test_going_forward_with_nowhere_to_go(self) -> None:
+        """Nothing happens."""
+        view = laid_out_view(self.book)
+        view.go_forward()
+        self.assertEqual(view.topic, INDEX)
+
+    def test_the_timer(self) -> None:
+        """Keeps the bar in step."""
+        view = laid_out_view(self.book)
+        view.on_timer(0.0)
+
+    def test_closing_with_nobody_to_tell(self) -> None:
+        """Nothing happens."""
+        view = laid_out_view(self.book)
+        view._close()
+
+    def test_a_window_closed_without_a_desktop(self) -> None:
+        """Nothing happens."""
+        window = HelpWindow(self.book, "Help", Rect(1, 1, 20, 60))
+        window._close()
+
+
+class TopicOfTests(unittest.TestCase):
+    """Which topic a window is on."""
+
+    def test_the_topic_of_a_container_of_the_focused_widget(self) -> None:
+        """The container's, when the widget has none."""
+        window = Window("W", Rect(0, 0, 8, 30))
+        button = window.add(Button("&Go", 1, 1))
+        button.help = None
+        window.help = "window-topic"
+        self.assertEqual(help_topic_of(window), "window-topic")
+
+
+class OpenHelpTests(PagesCase):
+    """Showing help from the desktop."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.manager = PresentationManager()
+        self.manager.handle_resize(80, 24)
+
+    def test_help_over_a_popup(self) -> None:
+        """Left as it is."""
+        popup = Popup("Popup", 10, 3)
+        with mock.patch.object(
+            type(self.manager), "answering_dialog", new=popup, create=True
+        ):
+            self.assertIsNone(
+                open_help(
+                    self.manager,
+                    self.book,
+                    "Help",
+                    None,
+                    window=None,
+                    open_window=print,
+                )
+            )
+
+    def test_help_over_a_dialog_that_cannot_be_shown_over(self) -> None:
+        """Left as it is."""
+        dialog = Dialog("Ask", 20, 5)
+        window = HelpWindow(self.book, "Help", Rect(1, 1, 20, 60))
+        with (
+            mock.patch.object(
+                type(self.manager), "answering_dialog", new=dialog, create=True
+            ),
+            mock.patch.object(
+                type(self.manager),
+                "can_show_dialogs",
+                new_callable=mock.PropertyMock,
+                return_value=False,
+            ),
+        ):
+            self.assertIs(
+                open_help(
+                    self.manager,
+                    self.book,
+                    "Help",
+                    None,
+                    window=window,
+                    open_window=print,
+                ),
+                window,
+            )

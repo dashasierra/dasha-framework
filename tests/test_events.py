@@ -275,5 +275,14 @@ class PasteTests(unittest.TestCase):
         self.assertEqual(reader.timeouts, [None, 2.0])
 
 
+class KeyTests(unittest.TestCase):
+    """Keys that terminals describe in full."""
+
+    def test_the_space_bar(self) -> None:
+        """Named, with or without modifiers."""
+        self.assertEqual(decode("\x1b[32u"), ["space"])
+        self.assertEqual(decode("\x1b[32:1;5u"), ["ctrl+space"])
+
+
 if __name__ == "__main__":
     unittest.main()

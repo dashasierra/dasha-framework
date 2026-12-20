@@ -17,7 +17,7 @@ from dasha.manager import PresentationManager
 from dasha.settings import ConfigurationDialog
 from dasha.style import BLACK, BRIGHT_GREEN, Style
 from dasha.terminal import Terminal
-from dasha.widgets import TextArea
+from dasha.widgets import TextArea, Button
 from tests.test_appstore import COMMIT, Store, make_entry
 from tests.test_manager import FakeTerminal
 from tests.test_settings import Answering, answered, press
@@ -583,3 +583,44 @@ class Looks(Browsing):
         mine = Style(foreground=BRIGHT_GREEN, background=BLACK)
         with mock.patch.object(TextArea, "style", mine):
             self.assertEqual(self.dialog().details.style, mine)
+
+
+class BrowseGapTests(Browsing):
+    """Browsing, in the rarer cases."""
+
+    def test_a_catalogue_that_cannot_be_had_at_all(self) -> None:
+        """Said for every catalogue."""
+        dialog = self.dialog()
+        dialog._loaded(RuntimeError("no network"))
+        self.assertEqual(dialog.offers, [])
+        self.assertIn("no network", dialog.trouble)
+
+    def test_refreshing_while_busy(self) -> None:
+        """Not started again."""
+        dialog = self.dialog()
+        dialog.busy = "installing"
+        dialog._refresh(Button("&Refresh", 0, 0))
+        self.assertEqual(dialog.busy, "installing")
+
+    def test_typing_in_the_search_before_anything_is_loaded(self) -> None:
+        """Nothing to filter."""
+        dialog = self.dialog()
+        dialog.loaded = False
+        dialog._filter()
+
+    def test_nothing_chosen_before_anything_is_loaded(self) -> None:
+        """Nothing to say."""
+        dialog = self.dialog()
+        dialog.loaded = False
+        dialog.trouble = ""
+        dialog.shown = []
+        dialog.details.text = "kept"
+        dialog._selected()
+        self.assertEqual(dialog.details.text, "kept")
+
+    def test_installing_with_no_one_to_tell(self) -> None:
+        """Said, and that is all."""
+        dialog = self.dialog()
+        dialog.on_installed = None
+        dialog._installed(self.entries[0], object())
+        self.assertEqual(dialog.busy, "")

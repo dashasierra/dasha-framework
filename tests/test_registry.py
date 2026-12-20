@@ -28,6 +28,7 @@ from dasha.registry import (
     venv_python,
     write_manifest,
 )
+from dasha import registry
 from tests.hosted_apps import Broken, Hello
 
 
@@ -255,6 +256,28 @@ class VenvTests(Folder):
             self.assertEqual(lend_folder(lend), first)
             (package / "style.py").write_text("# changed\n", encoding="utf-8")
             self.assertNotEqual(lend_folder(lend), first)
+
+
+class RegistryTests(unittest.TestCase):
+    """Manifests and environments."""
+
+    def test_single_instance_must_be_true_or_false(self) -> None:
+        """Said."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "app.toml")
+            path.write_text(
+                'name = "A"\nmodule = "a"\nsingle_instance = "yes"\n', encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ManifestError, "true or false"):
+                read_manifest(path)
+
+    def test_a_borrowed_folder_made_first_by_another(self) -> None:
+        """Used, and the copy tidied away."""
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.object(Path, "rename", side_effect=OSError):
+                result = registry.lend_folder(Path(folder, "lend"))
+            self.assertFalse((result / "dasha").exists())
+            self.assertEqual([path.name for path in result.parent.iterdir()], [])
 
 
 if __name__ == "__main__":

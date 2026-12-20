@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import cast
 from unittest import mock
 
-from dasha import install, registry
+from dasha import host, install, registry
 from dasha.__main__ import _startup, main
 from dasha.host import find
 from dasha.manager import PresentationManager
@@ -711,6 +711,54 @@ class ProcessTests(Home):
         """A venv without python."""
         self.manager.start(AppEntry("h", "Hello", "x:Y", venv=str(self.root)))
         self.assertIn("no Python in", self.run_until_said("Cannot start"))
+
+
+class HostTests(unittest.TestCase):
+    """Starting an application from the command line."""
+
+    def run_main(self, arguments: list[str]) -> tuple[int, str]:
+        """Run the host; return its exit code and what it said.
+
+        :param arguments: The command line.
+        """
+        stderr = StringIO()
+        with mock.patch("sys.stderr", stderr):
+            code = host.main(arguments)
+        return code, stderr.getvalue()
+
+    def test_wrong_number_of_arguments(self) -> None:
+        """Says how to use it."""
+        for arguments in ([], ["a", "b"]):
+            with self.subTest(arguments=arguments):
+                code, said = self.run_main(arguments)
+                self.assertEqual(code, 2)
+                self.assertIn("usage:", said)
+
+    def test_a_target_that_cannot_be_found(self) -> None:
+        """Says why, as an exit code."""
+        code, said = self.run_main(["no_such_module_anywhere:Thing"])
+        self.assertEqual(code, 2)
+        self.assertIn("dasha:", said)
+        code, said = self.run_main(["tests.hosted_apps:Nothing"])
+        self.assertEqual(code, 2)
+        self.assertIn("is not an Application class", said)
+
+    def test_a_target_that_is_not_a_target(self) -> None:
+        """A module with no class, or a class with no module."""
+        for target in ("tests.hosted_apps:", ":Hello"):
+            with self.subTest(target=target):
+                with self.assertRaises(ValueError):
+                    host.find(target)
+
+    def test_a_script_that_cannot_be_loaded(self) -> None:
+        """No loader for it."""
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder, "app.py")
+            script.write_text("", encoding="utf-8")
+            with mock.patch("importlib.util.spec_from_file_location") as spec:
+                spec.return_value = None
+                with self.assertRaises(ImportError):
+                    host.find(str(script))
 
 
 if __name__ == "__main__":

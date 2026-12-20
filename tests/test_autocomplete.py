@@ -161,5 +161,15 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual(popup.box.text, "eq")
 
 
+class SuggestionTests(unittest.TestCase):
+    """Suggestions for an autocomplete box."""
+
+    def test_pasting_nothing(self) -> None:
+        """Not used, and nothing changes."""
+        box = AutoCompleteBox(1, 1, 20)
+        popup = SuggestionPopup(box, ["one", "two"], 2, False)
+        self.assertFalse(popup.handle_paste(""))
+
+
 if __name__ == "__main__":
     unittest.main()
