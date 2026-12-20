@@ -8,8 +8,9 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
-from dasha import registry
+from dasha import receipts, registry
 from dasha.printing import say
 from dasha.processes import which
 from dasha.registry import (
@@ -126,11 +127,17 @@ def _target(args: argparse.Namespace) -> tuple[str, str] | str:
     return f"{module}:{class_name}", class_name
 
 
+_QUIET: dict[str, Any] = {
+    "capture_output": True,
+    "stdin": subprocess.DEVNULL,
+}
+"""Options for a program that must not use the screen or the keyboard."""
+
 MINIMUM_PYTHON = (3, 12)
 """Oldest Python a virtual environment may have."""
 
 
-def _safe_environment() -> dict[str, str]:
+def safe_environment() -> dict[str, str]:
     """The environment for a Python that ignores the working folder."""
     # Python puts the working folder first on the path for -c and -m, so a
     # venv or pip (say) planted there would run in place of the real one.
@@ -165,7 +172,7 @@ def base_python(explicit: str | None = None) -> list[str] | str:
                 check=False,
                 capture_output=True,
                 timeout=30,
-                env=_safe_environment(),
+                env=safe_environment(),
             )
         except (OSError, subprocess.TimeoutExpired):
             continue
@@ -174,20 +181,49 @@ def base_python(explicit: str | None = None) -> list[str] | str:
     return f"no Python {wanted} or newer to make it with: give one with --python"
 
 
-def _make_venv(path: Path, with_pip: bool, python: list[str]) -> str | None:
+def python_version(command: list[str]) -> tuple[int, int, int] | None:
+    """The version of a Python, or ``None`` if it cannot be asked.
+
+    :param command: The Python command.
+    """
+    try:
+        done = subprocess.run(
+            [*command, "-c", "import sys; print(*sys.version_info[:3])"],
+            check=False,
+            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            timeout=30,
+            env=safe_environment(),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    parts = done.stdout.split()
+    if done.returncode != 0 or len(parts) != 3 or not all(p.isdigit() for p in parts):
+        return None
+    return int(parts[0]), int(parts[1]), int(parts[2])
+
+
+def make_venv(
+    path: Path, with_pip: bool, python: list[str], *, quiet: bool = False
+) -> str | None:
     """Make a virtual environment; return any problem.
 
     :param path: Where to make it.
     :param with_pip: Whether to include pip.
     :param python: The Python command.
+    :param quiet: Whether to say nothing, and read nothing, as when the
+        desktop has the screen.
     """
-    say(f"Making a virtual environment in {path} ...")
+    if not quiet:
+        say(f"Making a virtual environment in {path} ...")
     options = [] if with_pip else ["--without-pip"]
     try:
         done = subprocess.run(
             [*python, "-m", "venv", *options, str(path)],
             check=False,
-            env=_safe_environment(),
+            env=safe_environment(),
+            **(_QUIET if quiet else {}),
         )
     except OSError as error:
         return f"cannot make a virtual environment in {path}: {error}"
@@ -211,7 +247,7 @@ def _pip(python: Path, args: argparse.Namespace) -> str | None:
     done = subprocess.run(
         [str(python), "-m", "pip", "install", *requirements],
         check=False,
-        env=_safe_environment(),
+        env=safe_environment(),
     )
     return None if done.returncode == 0 else "pip could not install everything"
 
@@ -233,7 +269,11 @@ def module_found(module: str, python: Path | None) -> bool:
     )
     return (
         subprocess.run(
-            [str(python), "-c", check], check=False, env=_safe_environment()
+            [str(python), "-c", check],
+            check=False,
+            env=safe_environment(),
+            capture_output=True,
+            stdin=subprocess.DEVNULL,
         ).returncode
         == 0
     )
@@ -257,7 +297,7 @@ def _venv_for(args: argparse.Namespace, app_id: str) -> Path | None:
         if isinstance(maker, str):
             raise _InstallError(maker)
         wants_pip = bool(args.pip or args.requirements)
-        if problem := _make_venv(venv_path, wants_pip, maker):
+        if problem := make_venv(venv_path, wants_pip, maker):
             raise _InstallError(problem)
     elif args.venv:
         venv_path = Path(args.venv).expanduser().resolve()
@@ -317,6 +357,8 @@ def install(argv: Sequence[str]) -> int:
     except _InstallError as failure:
         return _fail(str(failure))
     path = write_manifest(entry, registry.MANIFEST_FOLDER)
+    # It is no longer the catalogue's application, that an update could replace.
+    receipts.forget(entry.id)
     say(f"Installed {entry.name} as {entry.id} ({path})")
     say(f"Start it from the Applications menu, or with: dasha {entry.id}")
     return 0
@@ -378,6 +420,10 @@ def remove_application(app_id: str, *, remove_venv: bool = False) -> list[str]:
         entry = None
     path.unlink()
     done = [f"Uninstalled {app_id}"]
+    receipt = receipts.read_receipt(app_id)
+    # A catalogue's application made its virtual environment for itself.
+    remove_venv = remove_venv or (receipt is not None and receipt.venv)
+    done += receipts.forget(app_id)
     if remove_venv and entry is not None and entry.venv:
         venv_path = made_venv(entry)
         if venv_path is not None:
