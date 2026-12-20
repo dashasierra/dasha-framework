@@ -10,7 +10,8 @@ from dasha.dialog import (
     information,
     question,
 )
-from dasha.settings import SettingsDialog
+from dasha.registry import AppEntry
+from dasha.settings import EditDialog, SettingsDialog
 from dasha.widgets import Label
 from dasha.settings.cataloguelist import AddCatalogueDialog
 from tests.test_browse import Browsing
@@ -153,6 +154,19 @@ class Applications(Browsing, Fits):
         self.assert_fits(self.dialog())
 
 
+class Editing(Fits):
+    """The Edit dialog, with an environment to choose or not."""
+
+    def test_edit(self) -> None:
+        """Fits its frame, whichever way the environment is shown."""
+        entry = AppEntry("x", "X", "x.py", venv="/some/venv")
+        for own_venv in (False, True):
+            with self.subTest(own_venv=own_venv):
+                self.assert_fits(
+                    EditDialog(entry, from_catalogue=own_venv, own_venv=own_venv)
+                )
+
+
 class Settings(Cataloguing, Fits):
     """Every page of Settings is checked, shown or not."""
 
@@ -163,3 +177,10 @@ class Settings(Cataloguing, Fits):
         self.desktop.shortcuts_path = self.root / "shortcuts.json"
         self.desktop.themes_folder = self.root / "themes"
         self.assert_fits(SettingsDialog(self.desktop))
+
+    def test_the_applications_page_needs_no_scrolling(self) -> None:
+        """Its row of buttons is no wider than the page."""
+        self.desktop.settings_path = self.root / "settings.toml"
+        dialog = SettingsDialog(self.desktop)
+        dialog.tabs.select(3)
+        self.assert_fits(dialog)
