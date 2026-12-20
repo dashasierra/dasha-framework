@@ -547,8 +547,10 @@ four pages:
   set that would leave no way out by keyboard is refused, with the reason.
 - **Behaviour** (`BehaviourPage`): animations, the Display Colour Depth
   (how colours are drawn; `colour_depth` in `settings.toml`), showing the mouse (`show_mouse`),
-  how long Escape waits for the rest of a key (`escape_timeout`), and the
-  applications to start with the desktop (`autostart`).
+  how long Escape waits for the rest of a key (`escape_timeout`), how long
+  the mouse rests on a context menu's submenu item before it opens
+  (`submenu_delay`), and the applications to start with the desktop
+  (`autostart`).
 - **Applications** (`ApplicationsPage`): the installed applications.
   Install... (`InstallDialog`) is Run...'s dialog with the name, group and
   single-instance choice of `dasha install-app` added, and Uninstall can
@@ -574,7 +576,11 @@ four pages:
 Changes show at once. A new theme or colour is put on the screen with
 `use_theme`, and new shortcuts take effect with `set_shortcuts`, which also
 sends them to every application running in its own process (a `shortcuts`
-message). OK keeps the changes and closes the dialog, and Apply keeps them
+message). The submenu delay goes the same way (`set_submenu_delay`, a
+`submenu_delay` message, and in the `welcome`), and while an application's
+context menu is waiting, the desktop passes it the mouse's movements (the
+`mouse` message, with the action `move`, from `RemoteWindow.hover`) so that
+it can highlight the item under the mouse. OK keeps the changes and closes the dialog, and Apply keeps them
 without closing it. Each page saves only what has changed, to the files the
 desktop reads when it starts:
 
@@ -583,9 +589,10 @@ desktop reads when it starts:
 - the shortcuts to the shortcuts file (`shortcuts_path`), keeping only the
   actions that differ from the defaults (`Shortcuts.overrides`);
 - animations, how colours are drawn, showing the mouse, how long Escape
-  waits, and the applications to start with the desktop to `settings.toml`
-  (`registry.save_animations_setting`, `save_colour_depth_setting`,
-  `save_show_mouse_setting`, `save_escape_timeout_setting` and
+  waits, the submenu delay, and the applications to start with the desktop to
+  `settings.toml` (`registry.save_animations_setting`,
+  `save_colour_depth_setting`, `save_show_mouse_setting`,
+  `save_escape_timeout_setting`, `save_submenu_delay_setting` and
   `save_autostart_setting`).
 
 Both paths are those the command line chose (`--colours` and
