@@ -143,6 +143,18 @@ class PresentationManager:
 
     escape_timeout: float = registry.ESCAPE_TIMEOUT / 1000
     """Seconds to wait after a lone ESC."""
+    submenu_delay: float = registry.SUBMENU_DELAY / 1000
+    """Seconds the mouse rests on a context menu's submenu item before it opens."""
+
+    def set_submenu_delay(self, seconds: float) -> None:
+        """Change the submenu delay, in this and every application.
+
+        :param seconds: The delay.
+        """
+        self.submenu_delay = seconds
+        if self.server is not None:
+            for host in self.server.hosts:
+                host.send("submenu_delay", milliseconds=round(seconds * 1000))
 
     double_click_time: float = 0.4
     """Seconds allowed between double-click presses."""
@@ -452,6 +464,14 @@ class PresentationManager:
         except registry.ManifestError:
             return  # the desktop says what is wrong with it, when it starts
         self.escape_timeout = wait / 1000
+
+    def use_saved_submenu_delay(self) -> None:
+        """Use the saved submenu delay."""
+        try:
+            delay = registry.read_submenu_delay_setting(self.settings_path)
+        except registry.ManifestError:
+            return  # the desktop says what is wrong with it, when it starts
+        self.set_submenu_delay(delay / 1000)
 
     def use_saved_animations(self) -> None:
         """Use the saved animations setting."""
@@ -1453,6 +1473,10 @@ class PresentationManager:
         if event.action == "scroll":
             self._mouse_wheel(event)
             return
+        if event.action == "move":
+            if (window := self.active_window) is not None:
+                window.hover(event.row, event.column)
+            return
         if event.button == "right":
             if event.action == "press":
                 self._right_press(event)
@@ -2139,6 +2163,9 @@ class PresentationManager:
         if isinstance(event, MouseEvent):
             if (key := self.hint_key_at(event)) is not None:
                 self.handle_modal_event(dialog, key)  # as though it were pressed
+                return
+            if event.action == "move":
+                dialog.hover(event.row, event.column)
                 return
             event = self._count_clicks(event)
             starts = event.action in ("press", "scroll")
