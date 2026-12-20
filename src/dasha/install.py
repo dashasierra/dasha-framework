@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -403,6 +404,50 @@ def made_venv(entry: AppEntry) -> Path | None:
     return venv_path if venv_path.parent == registry.VENV_FOLDER.resolve() else None
 
 
+def venv_shared(venv: Path, app_id: str) -> bool:
+    """Whether another installed application uses a virtual environment.
+
+    :param venv: The environment folder.
+    :param app_id: The application that is asking, which is not counted.
+    """
+    wanted = venv.resolve()
+    entries, _ = load_manifests(registry.MANIFEST_FOLDER)
+    return any(
+        entry.venv and Path(entry.venv).resolve() == wanted
+        for entry in entries
+        if entry.id != app_id
+    )
+
+
+def save_edit(old: AppEntry, new: AppEntry) -> AppEntry:
+    """Save the changes made to an installed application; return what it is now.
+
+    Only what ``receipts.EDITABLE`` names is saved. For an application from a
+    catalogue, those that changed are kept in its receipt, so that an update
+    does not undo them.
+
+    :param old: The application as it was.
+    :param new: The application as it is to be.
+    """
+    changed = [
+        key for key in receipts.EDITABLE if getattr(old, key) != getattr(new, key)
+    ]
+    if not changed:
+        return old
+    receipt = receipts.read_receipt(old.id)
+    if receipt is not None:
+        edited = tuple(
+            key for key in receipts.EDITABLE if key in {*receipt.edited, *changed}
+        )
+        receipts.write_receipt(replace(receipt, edited=edited))
+    return read_manifest(
+        write_manifest(
+            replace(old, **{k: getattr(new, k) for k in changed}),
+            registry.MANIFEST_FOLDER,
+        )
+    )
+
+
 def remove_application(app_id: str, *, remove_venv: bool = False) -> list[str]:
     """Uninstall an application; return what was done.
 
@@ -426,7 +471,9 @@ def remove_application(app_id: str, *, remove_venv: bool = False) -> list[str]:
     done += receipts.forget(app_id)
     if remove_venv and entry is not None and entry.venv:
         venv_path = made_venv(entry)
-        if venv_path is not None:
+        if venv_path is not None and venv_shared(venv_path, app_id):
+            done.append(f"Left {venv_path}: another application uses it")
+        elif venv_path is not None:
             shutil.rmtree(venv_path, ignore_errors=True)
             done.append(f"Deleted {venv_path}")
         else:
