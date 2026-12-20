@@ -106,6 +106,8 @@ class MenuItem:
     is_separator: bool = False
     submenu: "Menu | None" = None
     enabled: Callable[[], bool] | None = None
+    shows_key_only: bool = False
+    """Whether ``shortcut`` is only shown: the key is handled elsewhere."""
 
     @property
     def is_available(self) -> bool:
@@ -703,7 +705,11 @@ class MenuBar:
                     continue  # a menu that is its own submenu, somewhere
                 seen.add(id(menu))
                 for item in menu.items:
-                    if item.is_available and item.shortcut.lower() == hint:
+                    if (
+                        item.is_available
+                        and not item.shows_key_only
+                        and item.shortcut.lower() == hint
+                    ):
                         return item
                     if item.submenu is None or not item.is_available:
                         continue  # a greyed-out item's submenu is shut
