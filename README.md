@@ -118,7 +118,10 @@ Run on its own, `dasha` only shows its usage: it needs `desktop`, or an
 application to run. The desktop starts empty. Clicking `Dasha Desktop` at the
 left of the status bar (or pressing Ctrl+~) pops up the Applications menu,
 which lists the installed applications. None come with the
-package, but the repository's `apps/` folder has three to try: Notepad, a
+package, but Notepad and Terminal are in the catalogue (`dasha get-app notepad`,
+`dasha get-app terminal`, or Settings > Applications > Browse...), so a
+computer that has only the package from PyPI can have them. The repository's
+`apps/` folder has three to try: Notepad, a
 Demo of the widgets, and Terminal, which runs your shell in a window (see [apps/README.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/README.md)).
 Install them with:
 
