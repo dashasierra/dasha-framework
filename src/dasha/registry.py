@@ -253,6 +253,7 @@ _SETTINGS_KEYS = (
     "colour_depth",
     "escape_timeout",
     "show_mouse",
+    "submenu_delay",
     "theme",
 )
 
@@ -260,6 +261,10 @@ ESCAPE_TIMEOUT = 100
 """Default milliseconds to wait after a lone ESC."""
 ESCAPE_TIMEOUT_RANGE = range(10, 2001)
 """The waits that ``escape_timeout`` may be, in milliseconds."""
+SUBMENU_DELAY = 400
+"""Default milliseconds the mouse rests on a submenu item before it opens."""
+SUBMENU_DELAY_RANGE = range(0, 2001)
+"""The delays that ``submenu_delay`` may be, in milliseconds (0 is at once)."""
 
 
 def _read_settings(path: Path) -> dict[str, object]:
@@ -384,6 +389,30 @@ def save_escape_timeout_setting(wait: int, path: Path = SETTINGS_PATH) -> None:
     :param path: The settings file.
     """
     _save_setting("escape_timeout", None if wait == ESCAPE_TIMEOUT else str(wait), path)
+
+
+def read_submenu_delay_setting(path: Path = SETTINGS_PATH) -> int:
+    """Milliseconds the mouse rests on a submenu item before it opens.
+
+    :param path: The settings file.
+    """
+    delay = _read_settings(path).get("submenu_delay", SUBMENU_DELAY)
+    if isinstance(delay, bool) or delay not in SUBMENU_DELAY_RANGE:
+        raise ManifestError(
+            f'{path.name}: "submenu_delay" must be a number of milliseconds, '
+            f"{SUBMENU_DELAY_RANGE.start} to {SUBMENU_DELAY_RANGE.stop - 1}"
+        )
+    assert isinstance(delay, int)
+    return delay
+
+
+def save_submenu_delay_setting(delay: int, path: Path = SETTINGS_PATH) -> None:
+    """Save the submenu delay setting.
+
+    :param delay: Milliseconds.
+    :param path: The settings file.
+    """
+    _save_setting("submenu_delay", None if delay == SUBMENU_DELAY else str(delay), path)
 
 
 def read_colour_depth_setting(path: Path = SETTINGS_PATH) -> str:
