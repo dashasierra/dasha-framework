@@ -63,6 +63,7 @@ class BehaviourPage:
         self._saved_depth = manager.colour_depth
         self._saved_show_mouse = manager.show_mouse
         self._saved_wait = round(manager.escape_timeout * 1000)
+        self._saved_delay = round(manager.submenu_delay * 1000)
         self.animations = page.add(
             Switch(
                 "A&nimations: menus drop down, and windows zoom",
@@ -92,11 +93,11 @@ class BehaviourPage:
             )
         )
         self.empty = page.add(Label("", 4, 43, name="no_applications"))
-        page.add(Label("Display Colour Depth", 6, 43))
+        page.add(Label("Display Colour Depth", 5, 43))
         self.depth = page.add(
             ComboBox(
                 DEPTH_NAMES,
-                7,
+                6,
                 43,
                 26,
                 on_change=lambda box: manager.set_colour_depth(self.chosen_depth),
@@ -108,7 +109,7 @@ class BehaviourPage:
         self.show_mouse = page.add(
             Switch(
                 "Show the &mouse",
-                9,
+                8,
                 43,
                 on=manager.show_mouse,
                 on_change=lambda switch: manager.set_show_mouse(
@@ -119,10 +120,10 @@ class BehaviourPage:
                 "show no pointer",
             )
         )
-        page.add(Label("Escape waits for a key (ms)", 12, 43))
+        page.add(Label("Escape waits for a key (ms)", 10, 43))
         self.escape_wait = page.add(
             SpinBox(
-                13,
+                11,
                 43,
                 8,
                 minimum=registry.ESCAPE_TIMEOUT_RANGE.start,
@@ -135,6 +136,22 @@ class BehaviourPage:
                 name="escape_timeout",
                 status="How long after Escape to wait for the rest of a key: "
                 "raise it over a slow connection",
+            )
+        )
+        page.add(Label("Submenu delay (ms)", 12, 43))
+        self.submenu_delay = page.add(
+            SpinBox(
+                13,
+                43,
+                8,
+                minimum=registry.SUBMENU_DELAY_RANGE.start,
+                maximum=registry.SUBMENU_DELAY_RANGE.stop - 1,
+                value=self._saved_delay,
+                step=50,
+                on_change=lambda box: manager.set_submenu_delay(box.value / 1000),
+                name="submenu_delay",
+                status="How long the mouse rests on a submenu in a context menu "
+                "before it opens: 0 opens it at once",
             )
         )
         self.refresh(self._saved_autostart)
@@ -183,6 +200,9 @@ class BehaviourPage:
             if self.escape_wait.value != self._saved_wait:
                 registry.save_escape_timeout_setting(self.escape_wait.value, path)
                 self._saved_wait = self.escape_wait.value
+            if self.submenu_delay.value != self._saved_delay:
+                registry.save_submenu_delay_setting(self.submenu_delay.value, path)
+                self._saved_delay = self.submenu_delay.value
         except OSError as error:
             self.dialog.problem(
                 "Configuration", f"The settings could not be saved:\n{error}"
@@ -238,7 +258,7 @@ class ConfigurationDialog(Dialog):
 
     def _now(
         self,
-    ) -> tuple[theme.Theme, str | None, Shortcuts, bool, str, bool, float]:
+    ) -> tuple[theme.Theme, str | None, Shortcuts, bool, str, bool, float, float]:
         """The state Cancel restores."""
         manager = self.desktop_manager
         return (
@@ -249,6 +269,7 @@ class ConfigurationDialog(Dialog):
             manager.colour_depth,
             manager.show_mouse,
             manager.escape_timeout,
+            manager.submenu_delay,
         )
 
     # Asking and telling
@@ -313,7 +334,9 @@ class ConfigurationDialog(Dialog):
 
     def cancel(self) -> None:
         """Put everything back as it was, and close."""
-        colours, name, shortcuts, animations, depth, show_mouse, wait = self._snapshot
+        colours, name, shortcuts, animations, depth, show_mouse, wait, delay = (
+            self._snapshot
+        )
         manager = self.desktop_manager
         manager.use_theme(colours, name)
         manager.set_shortcuts(shortcuts)
@@ -321,4 +344,5 @@ class ConfigurationDialog(Dialog):
         manager.set_colour_depth(depth)
         manager.set_show_mouse(show_mouse, remember=False)
         manager.escape_timeout = wait
+        manager.set_submenu_delay(delay)
         super().cancel()
