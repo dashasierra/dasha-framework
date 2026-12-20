@@ -552,7 +552,12 @@ four pages:
 - **Applications** (`ApplicationsPage`): the installed applications.
   Install... (`InstallDialog`) is Run...'s dialog with the name, group and
   single-instance choice of `dasha install-app` added, and Uninstall can
-  also delete a virtual environment that install-app made. Making a virtual
+  also delete a virtual environment that install-app made. Browse...
+  (`BrowseDialog`) installs from the catalogue, and Catalogues...
+  (`CataloguesDialog`) chooses which catalogues are used (see
+  [The catalogue](#the-catalogue-dashacatalogue)). Uninstalling an
+  application that came from the catalogue deletes its files and virtual
+  environment too. Making a virtual
   environment and installing packages into it are left to the command
   line, which shows pip's progress as it works.
 
@@ -587,6 +592,16 @@ safely beside it. Cancel puts back the colours, shortcuts, animations,
 colour depth, showing of the mouse and Escape wait that were in use when
 the dialog opened, or when Apply was last pressed. Installing and uninstalling happen at once, and
 are not undone by Cancel.
+
+## The catalogue (`dasha.catalogue`)
+
+The format and the rules for fetching and installing are on [the catalogue](catalogue.md) page; this is how it fits the rest of Dasha Framework.
+
+- **Nothing in these modules draws or reads the keyboard**, apart from `dasha.browse` and `dasha.settings.cataloguelist`. `dasha.appstore` prints through `printing.say` and asks through `printing.ask_yes`, as `dasha.install` does, and `install_entry(..., quiet=True)` captures what pip and `venv` print and gives them no input, so that the desktop's screen and keys are left alone.
+- **Work apart from the screen.** `dasha.browse.in_background(manager, work, done)` runs `work` in a thread and hands its result (or the exception) to `done` with `manager.call_from_thread`. The modal loop in `PresentationManager.execute` services that queue, so a fetch or an install does not freeze the desktop. A dialog that has started work does not close until it is done: a thread cannot be stopped half way, and the network functions have deadlines, so it does end. A dialog tested without threads passes `spawn=` to run the work at once.
+- **Everything is built aside.** An install is made in a `.staging-*` folder beside the real one in `~/.dasha/files/`, and moved into place only when every step has worked, with the old files put back if the last step fails. The staging folder is removed afterwards, whatever happened, and so is a virtual environment that this install made, if it did not finish. (A crash of the whole program can leave a `.staging-*` folder behind, which is safe to delete.)
+- **State is in files of its own.** What was installed is in `~/.dasha/receipts/<id>.json`, and the catalogues in `~/.dasha/catalogues.toml`, because the readers of manifests and `settings.toml` refuse anything they do not know, so a file written by a newer version could stop an older one from starting. An unknown receipt or catalogue file only costs a feature.
+- **Which catalogue an application is from** is its receipt's `catalogue` (the index's address). `appstore.Offer` pairs an entry with the catalogue it was found in, so that the CLI and the Browse dialog install from, and update from, that address and no other.
 
 ## Input (`dasha.events`)
 

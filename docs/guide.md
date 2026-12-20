@@ -232,6 +232,46 @@ dasha list-apps
 - A manifest that cannot be read is skipped, and its problems are reported
   before the screen is taken over.
 
+Applications can also be installed from [the catalogue](catalogue.md), a
+public list of applications, without writing a manifest:
+
+```
+dasha search-apps editor
+dasha get-app notepad
+dasha update-apps --check
+dasha update-apps
+dasha uninstall-app notepad
+```
+
+- **`search-apps [WORD ...]`** lists the applications that match every
+  word, or all of them, saying which are installed or can be updated.
+- **`get-app ID`** says where the application's code comes from, asks for a
+  yes (`--yes` goes ahead without asking), and installs it. A script's files
+  are kept in `~/.dasha/files/<id>/`; an application that needs packages gets
+  a virtual environment of its own in `~/.dasha/venvs/<id>/`, made with
+  `--python PATH` or, without it, the Python that runs Dasha (and refused
+  if the entry's `min_python` is newer than that Python). It does not
+  replace an application that was installed some other way, unless `--force`.
+  [The catalogue](catalogue.md#where-things-are-kept) lists where everything
+  is kept, and says [which Python](catalogue.md#which-python) is used.
+- **`update-apps [ID ...]`** installs the newer version of each application that
+  came from the catalogue (`--check` only says which). A failed update keeps
+  the old version.
+- **Receipts.** What was installed (its version, where from, and when) is
+  recorded in `~/.dasha/receipts/<id>.json`, not in the manifest, so the
+  manifest keeps the format that older versions read. `uninstall-app` of an
+  application from the catalogue removes its files, receipt and virtual
+  environment, and `install-app --force` of the same id drops the receipt, so an update
+  never replaces what you installed yourself.
+- **More catalogues.** `list-catalogues`, `add-catalogue NAME URL` and
+  `remove-catalogue NAME` manage the catalogues to look in, kept in
+  `~/.dasha/catalogues.toml` (not in `settings.toml`, which older versions
+  refuse to read if it has a setting they do not know). `search-apps`,
+  `get-app` and `update-apps` use all of them, and `--catalogue NAME` (or an
+  address) only one. An id that is in more than one needs `--catalogue` to say
+  which. See [the catalogue](catalogue.md#more-catalogues).
+- **Settings → Applications → Browse...** does the same in the desktop: see [the catalogue](catalogue.md#browsing-from-the-desktop).
+
 **Starting them.** `dasha` needs to be told what to run, and with nothing
 shows its usage and an error (exit code 2), as for any mistake in its
 arguments; the key test and `--init-...` need nothing. `dasha desktop`
@@ -1188,9 +1228,12 @@ across the message area, which is as wide as the longest line or the row of
 buttons, whichever is wider. Justified lines have the spaces between their
 words widened to fill the width, as in print, except for the last line of
 each paragraph (before a blank line, or at the end) and lines of a single
-word, which are left as they are. Lines are never rewrapped: the message's
-own line breaks decide where lines end. `align_lines(lines, width, align)`
-does the same for any text.
+word, which are left as they are. The message's own line breaks decide where
+lines end, and the dialog is as big as the message needs. Only when it is shown
+on a screen too small for that (`centre`, which `execute` calls, is given the
+screen) are lines longer than the screen wrapped, and a message with more lines
+than fit ends with `...`, so that the frame and the buttons stay on the
+screen. `align_lines(lines, width, align)` does the same alignment for any text.
 
 Dialogs can open further dialogs, because calls to `execute` can be nested.
 `execute` reads the terminal itself, so it only works while `run` is
