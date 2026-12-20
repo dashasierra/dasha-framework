@@ -319,6 +319,11 @@ class RemoteWindow(Window):  # pylint: disable=too-many-instance-attributes
         self.host.input(self, "mouse", event=encode_mouse(event))
         return True
 
+    def hover(self, row: int, column: int) -> None:
+        if self.look == "popup" and self.modal:  # a menu waiting: it highlights
+            move = MouseEvent("move", "none", row, column)
+            self.host.input(self, "mouse", event=encode_mouse(move))
+
     def show_title(self) -> None:
         """Show the title, marked if not responding."""
         hung = not self.host.responding
