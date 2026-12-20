@@ -42,7 +42,7 @@ prompt.
 
 ### The command prompt (`dasha.shell`)
 
-Command prompt in the system menu, or Alt+F12 (the `command_prompt`
+Prompt in the system menu, or Alt+F12 (the `command_prompt`
 shortcut), lets the user run commands without shutting Dasha Framework down.
 `PresentationManager.command_prompt` does the following:
 
@@ -526,14 +526,14 @@ and so on). `HelpView` chooses a style for each kind, so a change of theme
 needs no new layout, and it lays the page out again only when the width
 changes. The module draws nothing, and knows nothing of windows.
 
-## Settings (`dasha.settings`)
+## Configuration (`dasha.settings`)
 
-Settings... in the system menu (`PresentationManager.settings_dialog`)
+Config... in the system menu (`PresentationManager.configuration_dialog`)
 changes, from within Dasha Framework, everything that the command line and the
-settings files configure. It is a `SettingsDialog`, with a tab for each of
+settings files configure. It is a `ConfigurationDialog`, with a tab for each of
 four pages:
 
-- **Appearance** (`AppearancePage`): the theme to start from, and a list of
+- **Theme** (`ThemePage`): the theme to start from, and a list of
   every role (`theme.ROLES`), with the highlighted role's description,
   foreground, background, bold, underline and reverse, whether a shadow is
   drawn at all, and the button shadow's shape. The last colour offered,
@@ -545,8 +545,8 @@ four pages:
   Default and Reset all change the keys, and Load... and Save as... read and
   write shortcuts files. Every change is checked by `Shortcuts` itself, so a
   set that would leave no way out by keyboard is refused, with the reason.
-- **Desktop** (`DesktopPage`): animations, how colours are drawn
-  (`colour_depth` in `settings.toml`), showing the mouse (`show_mouse`),
+- **Behaviour** (`BehaviourPage`): animations, the Display Colour Depth
+  (how colours are drawn; `colour_depth` in `settings.toml`), showing the mouse (`show_mouse`),
   how long Escape waits for the rest of a key (`escape_timeout`), and the
   applications to start with the desktop (`autostart`).
 - **Applications** (`ApplicationsPage`): the installed applications.
@@ -579,7 +579,7 @@ without closing it. Each page saves only what has changed, to the files the
 desktop reads when it starts:
 
 - changed colours to the colours file (`colours_path`), and a theme chosen
-  unchanged to `settings.toml` by name, as the Themes menu does;
+  unchanged to `settings.toml` by name;
 - the shortcuts to the shortcuts file (`shortcuts_path`), keeping only the
   actions that differ from the defaults (`Shortcuts.overrides`);
 - animations, how colours are drawn, showing the mouse, how long Escape
@@ -625,7 +625,7 @@ be split between two reads. The decoder holds back an unfinished sequence
 until the rest arrives. A lone ESC is ambiguous, because it is both the
 Escape key and the start of every sequence. So when input stops just after
 an ESC, the manager waits `escape_timeout` (100 ms, or `escape_timeout` in
-`settings.toml`, in milliseconds, which Settings... changes) for more, and
+`settings.toml`, in milliseconds, which Config... changes) for more, and
 then treats it as the Escape key. Over a slow or jittery connection, where
 an arrow key's sequence can arrive later than that and be taken as Escape
 followed by typing, raise it.
@@ -744,5 +744,5 @@ Some further points:
   key is given the desktop's keys too (the `DESKTOP_KEYS`, the menu keys
   and these), as long as the application is responding.
   It is off by default; `-m` (`--show-mouse`), `show_mouse = true` in
-  `settings.toml`, the key and Settings... turn it on, and each of them is
+  `settings.toml`, the key and Config... turn it on, and each of them is
   remembered for next time, as `-d` (`--colour-depth`) is.
