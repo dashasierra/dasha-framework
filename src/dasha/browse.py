@@ -12,7 +12,16 @@ from dasha.catalogues import Location
 from dasha.dialog import Dialog, confirm
 from dasha.printing import counted, printable
 from dasha.receipts import Receipt
-from dasha.widgets import Button, Column, Label, Paragraph, Table, TextBox, Widget
+from dasha.widgets import (
+    Button,
+    Column,
+    Label,
+    Paragraph,
+    Table,
+    TextArea,
+    TextBox,
+    Widget,
+)
 
 if TYPE_CHECKING:
     from dasha.manager import PresentationManager
@@ -99,9 +108,9 @@ class BrowseDialog(Dialog):  # pylint: disable=too-many-instance-attributes
         self.shown: list[Offer] = []
         """The applications in the table, in the order of its rows."""
         self.trouble = ""
-        # Whether each application's Python is new enough.
-        self.pythons = appstore.PythonCheck()
         """Why a catalogue could not be fetched, if one could not."""
+        self.pythons = appstore.PythonCheck()
+        """Whether each application's Python is new enough."""
         self.held: dict[str, Receipt] = {}
         """What is installed from a catalogue, by id."""
         self.busy = ""
@@ -140,7 +149,16 @@ class BrowseDialog(Dialog):  # pylint: disable=too-many-instance-attributes
             )
         )
         self.details = self.add(
-            Paragraph("", 10, 1, 72, 6, name="details", status="About the application")
+            Paragraph(
+                "",
+                10,
+                1,
+                72,
+                6,
+                style=TextArea.style,  # as a text area is, apart from the dialog
+                name="details",
+                status="About the application",
+            )
         )
         self.state = self.add(Label("", 16, 1, name="state"))
         self.act_button = self.add(
