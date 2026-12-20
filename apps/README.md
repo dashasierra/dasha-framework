@@ -60,6 +60,12 @@ To remove an application from the desktop again, run
 found with `dasha search-apps` and installed with `dasha get-app` (see
 [the catalogue](../docs/catalogue.md)).
 
+Without this repository, Notepad and Terminal can be installed from the
+catalogue: `dasha get-app notepad` and `dasha get-app terminal`. The
+catalogue's entries point at the version of these scripts in the 0.0.2
+release, and are moved to a newer release by pull requests to
+[dasha-apps](https://github.com/dashasierra/dasha-apps). Demo is not in it.
+
 ## Terminal
 
 Each Terminal window runs the user's shell: `SHELL` (or `/bin/sh`) on
