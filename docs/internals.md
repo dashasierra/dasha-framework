@@ -552,7 +552,17 @@ four pages:
 - **Applications** (`ApplicationsPage`): the installed applications.
   Install... (`InstallDialog`) is Run...'s dialog with the name, group and
   single-instance choice of `dasha install-app` added, and Uninstall can
-  also delete a virtual environment that install-app made. Browse...
+  also delete a virtual environment that install-app made (unless another
+  application uses it, `install.venv_shared`). Edit... (`EditDialog`;
+  also a double-click or Enter, and the context menu of `ApplicationsTable`)
+  changes an installed application's name, group, single-instance choice and
+  virtual environment, and writes the manifest again (`install.save_edit`):
+  its id and target stay, as the receipt, files and virtual environment are
+  named for the id. For an application from the catalogue it also records in
+  the receipt which settings were changed (`Receipt.edited`), so that an
+  update keeps them (`appstore._keeping_edits`), and it does not offer an
+  environment that the catalogue made. There is no command-line equivalent: a
+  manifest is a small TOML file to edit by hand. Browse...
   (`BrowseDialog`) installs from the catalogue, and Catalogues...
   (`CataloguesDialog`) chooses which catalogues are used (see
   [The catalogue](#the-catalogue-dashacatalogue)). Uninstalling an
