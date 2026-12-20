@@ -187,7 +187,7 @@ class MenuTests(unittest.TestCase):
         self.manager._running = True  # pylint: disable=protected-access
         self.manager.handle_event(press(0, 1))
         self.assertTrue(self.manager.menu_bar.is_open)
-        self.manager.handle_event(press(8, 3))
+        self.manager.handle_event(press(6, 3))
         self.assertFalse(self.manager.is_running)
 
     def test_escape_closes_menu_before_quitting(self) -> None:
@@ -425,9 +425,9 @@ class RunTests(unittest.TestCase):
     def test_exit_through_menu_with_mouse(self) -> None:
         """Clicking the burger and then Exit ends the main loop."""
         manager = PresentationManager(windows=make_windows())
-        # The burger, then Exit: row 9 (counting from 1), under About,
-        # Settings..., Themes, Animations and Command prompt.
-        terminal = FakeTerminal(["\x1b[<0;2;1M", "\x1b[<0;4;9M", "\r", "never read"])
+        # The burger, then Exit: row 7 (counting from 1), under Config...,
+        # Prompt and Help.
+        terminal = FakeTerminal(["\x1b[<0;2;1M", "\x1b[<0;4;7M", "\r", "never read"])
         manager.run(cast(Terminal, terminal))
         self.assertFalse(manager.is_running)
         self.assertEqual(terminal.inputs, ["never read"])

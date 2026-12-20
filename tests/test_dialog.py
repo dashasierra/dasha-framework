@@ -213,9 +213,11 @@ class AboutTests(unittest.TestCase):
     """About, in the system menu."""
 
     def test_about_shows_the_message(self) -> None:
-        """F10, then A: the About box, with the version; Enter closes it."""
+        """F10, then H and A: the About box, with the version; Enter closes it."""
         manager = PresentationManager()
-        terminal = FakeTerminal(["\x1b[21~", "a", "\r", "\x11", "\r"], sizes=[(60, 20)])
+        terminal = FakeTerminal(
+            ["\x1b[21~", "h", "a", "\r", "\x11", "\r"], sizes=[(60, 20)]
+        )
         manager.run(cast(Terminal, terminal))
         output = terminal.output.getvalue()
         assert_lines_shown(self, manager.about_title, output)

@@ -265,6 +265,7 @@ class VersionTests(Desktop):
         self.assertEqual(answer["type"], "welcome")
         self.assertEqual(answer["version"], PROTOCOL_VERSION)
         self.assertEqual(host.version, PROTOCOL_VERSION)
+        self.assertEqual(answer["submenu_delay"], 400)  # the desktop's, in ms
 
     def test_a_single_version(self) -> None:
         """Without a range, an application speaks its one version."""

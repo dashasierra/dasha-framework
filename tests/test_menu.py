@@ -1,6 +1,7 @@
 """Tests for menus and the menu bar."""
 
 import unittest
+from functools import partial
 
 from dasha.border import SINGLE
 from dasha.canvas import Canvas, Rect
@@ -397,6 +398,21 @@ class MenuBarTests(unittest.TestCase):
         self.assertTrue(self.menu_bar.handle_key("ctrl+n"))
         self.assertEqual(self.chosen, ["new"])
         self.assertFalse(self.menu_bar.is_open)
+
+    def test_a_key_that_is_only_shown_is_not_handled(self) -> None:
+        """A key shown beside an item, for another to handle, is left alone."""
+        self.file.items.append(
+            MenuItem(
+                "&Index",
+                partial(self.chosen.append, "index"),
+                "F1",
+                shows_key_only=True,
+            )
+        )
+        self.assertFalse(self.menu_bar.handle_key("f1"))
+        self.menu_bar.open(0)
+        self.menu_bar.handle_key("f1")
+        self.assertEqual(self.chosen, [])
 
     def test_plain_character_hints_do_nothing(self) -> None:
         """Plain character hints do nothing."""

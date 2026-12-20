@@ -1,6 +1,6 @@
-"""Tests for editing an installed application in Settings."""
+"""Tests for editing an installed application in the Configuration dialog."""
 
-# Settings... runs other dialogs through its manager, so these tests answer
+# Config... runs other dialogs through its manager, so these tests answer
 # them from a script.
 # pylint: disable=protected-access
 
@@ -16,13 +16,13 @@ from dasha.events import MouseEvent
 from dasha.receipts import Receipt
 from dasha.registry import AppEntry
 from dasha.shortcuts import Shortcuts
-from dasha.settings import EditDialog, SettingsDialog
+from dasha.settings import EditDialog, ConfigurationDialog
 from dasha.widgets import Button, Label
 from dasha.menu import split_mnemonic
 from tests.test_settings import (
     Answer,
     Answering,
-    Settings,
+    Configuration,
     answered,
     file_chosen,
     press,
@@ -37,7 +37,7 @@ def button_names(dialog: Dialog) -> list[str]:
     return [w.name or "" for w in dialog.widgets if isinstance(w, Button)]
 
 
-class EditTests(Settings):
+class EditTests(Configuration):
     """Changing an installed application's settings, at once."""
 
     def setUp(self) -> None:
@@ -76,7 +76,9 @@ class EditTests(Settings):
             )
         )
 
-    def edit(self, fill: Callable[[EditDialog], None], *then: Answer) -> SettingsDialog:
+    def edit(
+        self, fill: Callable[[EditDialog], None], *then: Answer
+    ) -> ConfigurationDialog:
         """Choose the application and press Edit.
 
         :param fill: Changes the dialog, which is then accepted.
@@ -98,6 +100,21 @@ class EditTests(Settings):
     def saved(self) -> AppEntry:
         """The manifest, as it is now."""
         return registry.read_manifest(self.home / "apps" / "snake.toml")
+
+    def test_single_instance_is_laid_out_like_the_fields(self) -> None:
+        """A label on the left, and Enabled in the column of the boxes."""
+        dialog = EditDialog(self.entry)
+        self.assertEqual(dialog.single.labels, ["&Enabled"])
+        self.assertEqual(dialog.single.rect.column, dialog.name_box.rect.column)
+        self.assertEqual(dialog.single.rect.column, dialog.group_box.rect.column)
+        label = next(
+            w for w in dialog.widgets if isinstance(w, Label) and "Single" in w.text
+        )
+        self.assertEqual(label.text, "Single Instance")
+        self.assertEqual(label.rect.row, dialog.single.rect.row)
+        self.assertFalse(dialog.single.checked[0])  # as the application has it
+        on = EditDialog(replace(self.entry, single_instance=True))
+        self.assertTrue(on.single.checked[0])
 
     def test_change_everything(self) -> None:
         """The manifest, the menu and the list all change; the id does not."""
@@ -121,10 +138,10 @@ class EditTests(Settings):
         self.assertEqual(
             dialog.applications.table.data[0][:3], ["snake", "Snake Game", "Games"]
         )
-        self.assertEqual(dialog.desktop.autostart.items, ["Snake Game"])
+        self.assertEqual(dialog.behaviour.autostart.items, ["Snake Game"])
 
     def test_choosing_an_application_edits_it(self) -> None:
-        """A double-click, or Enter, does what Edit does; Settings stays open."""
+        """A double-click, or Enter, does what Edit does; Configuration stays open."""
         dialog = self.dialog()
         self.manager.answers = [answered("cancel")]
         dialog.applications.table.choose()
@@ -361,7 +378,7 @@ class EditTests(Settings):
         self.assertEqual(offered, [["uninstall", "cancel"]])
 
 
-class ContextMenuTests(Settings):
+class ContextMenuTests(Configuration):
     """The menu that a right-click on an application pops up."""
 
     def setUp(self) -> None:

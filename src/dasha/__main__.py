@@ -33,6 +33,7 @@ def _desktop(  # pylint: disable=too-many-arguments
     colour_depth: str = "auto",
     show_mouse: bool = False,
     escape_timeout: int = registry.ESCAPE_TIMEOUT,
+    submenu_delay: int = registry.SUBMENU_DELAY,
 ) -> PresentationManager:
     """Run the desktop with the named applications.
 
@@ -47,6 +48,7 @@ def _desktop(  # pylint: disable=too-many-arguments
     :param colour_depth: How colours are drawn.
     :param show_mouse: Whether the cell under the mouse is inverted.
     :param escape_timeout: Milliseconds to wait after Escape.
+    :param submenu_delay: Milliseconds before a context menu's submenu opens.
     """
     if entries is None:
         entries, _ = install.known_applications()
@@ -60,6 +62,7 @@ def _desktop(  # pylint: disable=too-many-arguments
     manager.show_mouse = show_mouse
     manager.remember_show_mouse = True
     manager.escape_timeout = escape_timeout / 1000
+    manager.submenu_delay = submenu_delay / 1000
     if paths is not None:
         manager.shortcuts_path, manager.colours_path = paths
     manager.register(entries.values())
@@ -191,7 +194,7 @@ def _parse_arguments(
         "--init-theme",
         metavar="NAME",
         help=f"write a new theme, NAME, to edit: a file in {theme.THEMES_FOLDER}, "
-        "offered by the system menu's Themes",
+        "offered by the Theme page of Config...",
     )
     parser.add_argument(
         "--monochrome",
@@ -314,7 +317,7 @@ def _saved_theme() -> tuple[theme.Theme, str] | None:
         say(
             f'dasha: cannot use the theme "{name}" named in '
             f"{registry.SETTINGS_PATH}:\n  - {error}\n"
-            "Choose another from the system menu's Themes, or take the "
+            "Choose another in Config..., or take the "
             "theme line out of the settings.",
             file=sys.stderr,
         )
@@ -432,6 +435,7 @@ def _take_the_screen(
             registry.SETTINGS_PATH
         )
         escape_timeout = registry.read_escape_timeout_setting(registry.SETTINGS_PATH)
+        submenu_delay = registry.read_submenu_delay_setting(registry.SETTINGS_PATH)
     except ManifestError as error:
         say(f"dasha: {error}", file=sys.stderr)
         return 1
@@ -457,6 +461,7 @@ def _take_the_screen(
                     colour_depth=colour_depth,
                     show_mouse=show_mouse,
                     escape_timeout=escape_timeout,
+                    submenu_delay=submenu_delay,
                 )
                 desktop.survive_errors = True  # fail softly (dasha.recovery)
                 desktop.run(terminal)

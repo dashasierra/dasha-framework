@@ -18,7 +18,7 @@ from dasha.application import Application
 from dasha.recovery import GuardedTerminal, Recovery, TerminalFailed
 from dasha.registry import AppEntry, slug
 from dasha.rundialog import RunDialog
-from dasha.settings import SettingsDialog
+from dasha.settings import ConfigurationDialog
 from dasha.canvas import Canvas, Rect
 from dasha.desktop import Desktop
 from dasha.dialog import (
@@ -103,19 +103,6 @@ def _catch_ending_signals() -> dict[int, Any]:
     return caught
 
 
-def _with_mnemonic(label: str, taken: set[str]) -> str:
-    """A label with a free mnemonic letter marked.
-
-    :param label: The label, without ``&``.
-    :param taken: Letters already taken; updated.
-    """
-    for index, char in enumerate(label):
-        if char.isalnum() and char.lower() not in taken:
-            taken.add(char.lower())
-            return f"{label[:index]}&{label[index:]}"
-    return label
-
-
 class _RestoreItem(MenuItem):  # pylint: disable=too-few-public-methods
     """A menu item restoring a minimised window."""
 
@@ -156,6 +143,18 @@ class PresentationManager:
 
     escape_timeout: float = registry.ESCAPE_TIMEOUT / 1000
     """Seconds to wait after a lone ESC."""
+    submenu_delay: float = registry.SUBMENU_DELAY / 1000
+    """Seconds the mouse rests on a context menu's submenu item before it opens."""
+
+    def set_submenu_delay(self, seconds: float) -> None:
+        """Change the submenu delay, in this and every application.
+
+        :param seconds: The delay.
+        """
+        self.submenu_delay = seconds
+        if self.server is not None:
+            for host in self.server.hosts:
+                host.send("submenu_delay", milliseconds=round(seconds * 1000))
 
     double_click_time: float = 0.4
     """Seconds allowed between double-click presses."""
@@ -253,9 +252,6 @@ class PresentationManager:
         self._moving: tuple[WindowAnimation, float] | None = None
         self._dropped: Menu | None = None
         self._dropping = 1.0
-        self._animations_item = MenuItem(
-            "A&nimations", self._toggle_animations, status=""
-        )
         self._shutdown_item = MenuItem(
             "&Shutdown",
             self.request_exit,
@@ -263,46 +259,47 @@ class PresentationManager:
             "Shuts Dasha Desktop down, closing every application",
         )
         self._prompt_item = MenuItem(
-            "&Command prompt",
+            "&Prompt",
             self.command_prompt,
             self.shortcuts.hint("command_prompt"),
             "Leaves for a command prompt; type exit to come back",
         )
+        self._contents_item: MenuItem | None = None
+        self._help_menu = Menu(
+            "Help",
+            [MenuItem("&About", self.about_box, status="About Dasha Desktop")],
+        )
         self.system_menu = Menu(
             self.system_menu_title,
             [
-                MenuItem("&About", self.about_box, status="About Dasha Desktop"),
                 MenuItem(
-                    "S&ettings...",
-                    self.settings_dialog,
+                    "&Config...",
+                    self.configuration_dialog,
                     status="Changes the colours, keys, desktop and applications",
                 ),
-                MenuItem(
-                    "&Themes",
-                    submenu=Menu("Themes", on_open=self._list_themes),
-                    status="Changes the colours of everything on the screen",
-                    enabled=lambda: not self.colours_locked,
-                ),
-                self._animations_item,
                 self._prompt_item,
+                MenuItem(
+                    "&Help",
+                    submenu=self._help_menu,
+                    status="About Dasha Desktop, and how to use it",
+                ),
                 separator(),
                 self._shutdown_item,
             ],
         )
         """Always first on the menu bar. Add items to ``system_menu.items``."""
-        self._label_animations()
         for window in windows:
             self.add(window)
 
-    # Settings
+    # Configuration
 
     shortcuts_path: Path = SHORTCUTS_PATH
     """The shortcuts file."""
 
-    def settings_dialog(self) -> None:
-        """Show the Settings dialog."""
+    def configuration_dialog(self) -> None:
+        """Show the Configuration dialog."""
         if self.can_show_dialogs:
-            self.execute(SettingsDialog(self))
+            self.execute(ConfigurationDialog(self))
 
     def set_shortcuts(self, shortcuts: Shortcuts) -> None:
         """Use other keyboard shortcuts.
@@ -313,6 +310,8 @@ class PresentationManager:
         self.menu_bar.shortcuts = shortcuts
         self._shutdown_item.shortcut = shortcuts.hint("exit")
         self._prompt_item.shortcut = shortcuts.hint("command_prompt")
+        if self._contents_item is not None:
+            self._contents_item.shortcut = shortcuts.hint("help")
         for application in list(self._applications):
             application.shortcuts_changed()
         if self.server is not None:
@@ -336,7 +335,7 @@ class PresentationManager:
     theme_name: str | None = "default"
     """The current theme's name, or ``None``."""
     themes_folder: Path = theme.THEMES_FOLDER
-    """The folder holding the theme files that the Themes menu offers."""
+    """The folder holding the theme files that Config... offers."""
     colours_path: Path | None = theme.DEFAULT_PATH
     """The colours file, or ``None``."""
     remember_theme: bool = False
@@ -430,36 +429,6 @@ class PresentationManager:
         if self.can_show_dialogs:
             self.execute(information(title, message))
 
-    def _list_themes(self, menu: Menu) -> None:
-        """Fill the Themes menu.
-
-        :param menu: The Themes menu.
-        """
-        items: list[MenuItem] = []
-        taken = {"c"}  # Colours file
-        for name in theme.theme_names(self.themes_folder):
-            built_in = name in theme.BASES
-            label = name.capitalize() if built_in else name.replace("&", "&&")
-            mark = "\N{SQUARE ROOT} " if name == self.theme_name else "  "
-            items.append(
-                MenuItem(
-                    mark + (_with_mnemonic(label, taken) if built_in else label),
-                    partial(self.set_theme, name),
-                    status=f"Changes to the {label} theme",
-                )
-            )
-        if self.colours_path is not None and self.colours_path.is_file():
-            mark = "\N{SQUARE ROOT} " if self.theme_name is None else "  "
-            items += [
-                separator(),
-                MenuItem(
-                    f"{mark}&Colours file",
-                    self._use_colours_file,
-                    status=f"Changes to the colours in {self.colours_path.name}",
-                ),
-            ]
-        menu.items = items
-
     # Animations
 
     animations: bool = False
@@ -496,25 +465,20 @@ class PresentationManager:
             return  # the desktop says what is wrong with it, when it starts
         self.escape_timeout = wait / 1000
 
+    def use_saved_submenu_delay(self) -> None:
+        """Use the saved submenu delay."""
+        try:
+            delay = registry.read_submenu_delay_setting(self.settings_path)
+        except registry.ManifestError:
+            return  # the desktop says what is wrong with it, when it starts
+        self.set_submenu_delay(delay / 1000)
+
     def use_saved_animations(self) -> None:
         """Use the saved animations setting."""
         try:
             self.animations = registry.read_animations_setting(self.settings_path)
         except registry.ManifestError:
             pass  # the desktop says what is wrong with it, when it starts
-
-    def _toggle_animations(self) -> None:
-        self.set_animations(not self.animations)
-
-    def _label_animations(self) -> None:
-        """Update the Animations menu item."""
-        item = self._animations_item
-        item.label = f"A&nimations: {'On' if self.animations else 'Off'}"
-        item.status = (
-            "Turns off menus dropping down and windows zooming"
-            if self.animations
-            else "Turns on menus dropping down and windows zooming"
-        )
 
     # Showing the mouse
 
@@ -715,8 +679,10 @@ class PresentationManager:
         self.applications_menu.items = items
         menu = self.system_menu.items
         if self._run_item not in menu:
-            about = next(i for i, entry in enumerate(menu) if entry.label == "&About")
-            menu.insert(about + 1, self._run_item)
+            config = next(
+                i for i, entry in enumerate(menu) if entry.label == "&Config..."
+            )
+            menu.insert(config + 1, self._run_item)
 
     def unregister(self, app_id: str) -> None:
         """Remove an application from the Applications menu.
@@ -1142,8 +1108,6 @@ class PresentationManager:
     def bar_menus(self) -> list[Menu]:
         """The menus on the bar."""
         system = [self.system_menu] if self.show_system_menu else []
-        if self.show_system_menu:
-            self._label_animations()
         front = self._windows[-1] if self._windows else None
         if (
             front is not None
@@ -1508,6 +1472,10 @@ class PresentationManager:
         """
         if event.action == "scroll":
             self._mouse_wheel(event)
+            return
+        if event.action == "move":
+            if (window := self.active_window) is not None:
+                window.hover(event.row, event.column)
             return
         if event.button == "right":
             if event.action == "press":
@@ -2109,16 +2077,17 @@ class PresentationManager:
     def use_own_help(self) -> None:
         """Offer the desktop's own help."""
         self.help_folder = DESKTOP_PAGES
-        # With no key of its own: the help key is the active application's
-        # while there is one, and a menu item's shortcut would take it.
+        # The help key is only shown: it is the active application's while
+        # there is one, and a menu item that handled it would take it.
         item = MenuItem(
-            "&Help", self.show_desktop_help, status="How to use Dasha Desktop"
+            "&Contents",
+            self.show_desktop_help,
+            self.shortcuts.hint("help"),
+            "How to use Dasha Desktop",
+            shows_key_only=True,
         )
-        menu = self.system_menu.items
-        settings = next(
-            i for i, item in enumerate(menu) if item.label == "S&ettings..."
-        )
-        menu.insert(settings, item)
+        self._contents_item = item
+        self._help_menu.items.append(item)
 
     def show_desktop_help(self) -> None:
         """Show the desktop's help."""
@@ -2194,6 +2163,9 @@ class PresentationManager:
         if isinstance(event, MouseEvent):
             if (key := self.hint_key_at(event)) is not None:
                 self.handle_modal_event(dialog, key)  # as though it were pressed
+                return
+            if event.action == "move":
+                dialog.hover(event.row, event.column)
                 return
             event = self._count_clicks(event)
             starts = event.action in ("press", "scroll")

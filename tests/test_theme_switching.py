@@ -21,7 +21,7 @@ from dasha.menu import Menu, MenuItem
 from dasha.protocol import ProtocolError
 from dasha.registry import read_theme_setting, save_theme_setting
 from dasha.remote import RemoteWindow
-from dasha.settings import SettingsDialog
+from dasha.settings import ConfigurationDialog
 from dasha.style import BLACK, BLUE, BRIGHT_WHITE, GREEN, RED, WHITE, Style
 from dasha.window import Window
 from tests.hosted_apps import Hello
@@ -256,90 +256,6 @@ class SwitchingTests(Folder):
         self.assertEqual(read_theme_setting(self.settings), "ocean")
 
 
-class MenuTests(Folder):
-    """The system menu's Themes."""
-
-    def themes(self, manager: PresentationManager) -> Menu:
-        """The Themes submenu, as opened.
-
-        :param manager: The desktop.
-        """
-        item = next(i for i in manager.system_menu.items if i.label == "&Themes")
-        assert item.submenu is not None and item.submenu.on_open is not None
-        item.submenu.on_open(item.submenu)
-        return item.submenu
-
-    def test_lists_and_marks(self) -> None:
-        """Lists and marks."""
-        manager = self.desktop()
-        labels = [item.label for item in self.themes(manager).items]
-        self.assertEqual(
-            labels,
-            [
-                "\N{SQUARE ROOT} &Default",
-                "  D&ark",
-                "  &Monochrome",
-                "  &Vision",
-                "  ocean",
-            ],
-        )
-        self.write("forest", {})
-        manager.set_theme("ocean")
-        labels = [item.label for item in self.themes(manager).items]
-        self.assertEqual(labels[4:], ["  forest", "\N{SQUARE ROOT} ocean"])
-
-    def test_choosing_one(self) -> None:
-        """Choosing an item changes the theme, through the menu bar too."""
-        manager = self.desktop()
-        menu = self.themes(manager)
-        dark = next(item for item in menu.items if "D&ark" in item.label)
-        assert dark.action is not None
-        dark.action()
-        self.assertEqual(manager.theme_name, "dark")
-        manager.handle_event("f10")
-        for key in ("down", "down", "right"):  # Themes, opened by the menu bar
-            manager.handle_event(key)
-        self.assertIn("\N{SQUARE ROOT} D&ark", [i.label for i in menu.items])
-
-    def test_v_chooses_vision(self) -> None:
-        """V, in the menu bar's Themes, chooses Vision."""
-        manager = self.desktop()
-        manager.handle_event("f10")
-        for key in ("down", "down", "right", "v"):  # Themes, then V
-            manager.handle_event(key)
-        self.assertEqual(manager.theme_name, "vision")
-        self.assertEqual(Dialog.body_style, theme.VISION_THEME["dialog.body"])
-
-    def test_each_has_a_letter_of_its_own(self) -> None:
-        """Each has a letter of its own."""
-        manager = self.desktop()
-        assert manager.colours_path is not None
-        manager.colours_path.write_text(json.dumps(OCEAN), encoding="utf-8")
-        self.write("&a", {})
-        menu = self.themes(manager)
-        menu.check_mnemonics()
-        self.assertEqual(menu.mnemonics(), ["d", "a", "m", "v", None, None, None, "c"])
-        self.assertEqual(menu.items[4].label, "  &&a")
-
-    def test_the_colours_file(self) -> None:
-        """The colours file."""
-        manager = self.desktop()
-        manager.remember_theme = True
-        self.assertNotIn(
-            "&Colours file", str([i.label for i in self.themes(manager).items])
-        )
-        assert manager.colours_path is not None
-        manager.colours_path.write_text(json.dumps(OCEAN), encoding="utf-8")
-        manager.set_theme("dark")
-        item = self.themes(manager).items[-1]
-        self.assertEqual(item.label, "  &Colours file")
-        assert item.action is not None
-        item.action()
-        self.assertIsNone(manager.theme_name)
-        self.assertEqual(Window.body_style.background, 4)
-        self.assertIsNone(read_theme_setting(self.settings))
-
-
 class ApplicationsTests(Folder):
     """Applications in processes of their own."""
 
@@ -453,10 +369,6 @@ class NoColourTests(Folder):
         save_theme_setting("ocean", self.settings)
         self.manager.use_starting_theme()
 
-    def themes_item(self) -> MenuItem:
-        """The system menu's Themes."""
-        return next(i for i in self.manager.system_menu.items if i.label == "&Themes")
-
     def test_it_starts_and_stays_monochrome(self) -> None:
         """It starts and stays monochrome."""
         manager = self.manager
@@ -475,12 +387,6 @@ class NoColourTests(Folder):
         self.assertEqual(theme.current_theme(), theme.MONOCHROME_THEME)
         self.assertEqual(self.manager.theme_name, "monochrome")
 
-    def test_the_themes_menu_is_greyed_out(self) -> None:
-        """Themes cannot be opened while NO_COLOR is set, and can after."""
-        self.assertFalse(self.themes_item().is_available)
-        with mock.patch.dict(os.environ, {"NO_COLOR": ""}):
-            self.assertTrue(self.themes_item().is_available)
-
     def test_an_application_cannot_change_it(self) -> None:
         """An application cannot change it."""
         app = self.manager.launch(Hello)
@@ -496,24 +402,23 @@ class NoColourTests(Folder):
             host.handle({"type": "theme", "name": "dark"})  # as it would
         self.assertEqual(self.manager.theme_name, "dark")
 
-    def test_settings_appearance_page_cannot_be_chosen(self) -> None:
-        """Settings... opens on Shortcuts, with Appearance greyed out."""
-        dialog = SettingsDialog(self.manager)
+    def test_configuration_theme_page_cannot_be_chosen(self) -> None:
+        """Config... opens on Shortcuts, with Theme greyed out."""
+        dialog = ConfigurationDialog(self.manager)
         tabs = dialog.tabs
         self.assertFalse(tabs.is_enabled(0))
         self.assertEqual(tabs.selected, 1)
         tabs.select(0)
-        tabs.activate_mnemonic("a")
+        tabs.activate_mnemonic("t")
         self.assertEqual(tabs.selected, 1)
         with mock.patch.dict(os.environ, {"NO_COLOR": ""}):
-            self.assertTrue(SettingsDialog(self.manager).tabs.is_enabled(0))
+            self.assertTrue(ConfigurationDialog(self.manager).tabs.is_enabled(0))
 
     def test_monochrome_alone_holds_nothing(self) -> None:
         """Monochrome alone holds nothing."""
         with mock.patch.dict(os.environ, {"NO_COLOR": ""}):
             self.assertTrue(self.manager.set_theme("monochrome"))
             self.assertFalse(self.manager.colours_locked)
-            self.assertTrue(self.themes_item().is_available)
             self.assertTrue(self.manager.set_theme("dark"))
             self.assertEqual(theme.current_theme(), theme.DARK_THEME)
 
@@ -657,7 +562,7 @@ class StartingTests(Folder):
         code, _, err = self.run_main("--key-test")
         self.assertEqual(code, 1)
         self.assertIn('the theme "sepia"', err)
-        self.assertIn("Themes", err)
+        self.assertIn("Config...", err)
 
     def test_init_theme(self) -> None:
         """``--init-theme``."""

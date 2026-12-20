@@ -221,9 +221,7 @@ class KeyAndMenuTests(unittest.TestCase):
     def test_the_menu_item(self) -> None:
         """The system menu item."""
         item = next(
-            item
-            for item in self.manager.system_menu.items
-            if item.label == "&Command prompt"
+            item for item in self.manager.system_menu.items if item.label == "&Prompt"
         )
         self.assertEqual(item.shortcut, "Alt+F12")
         self.assertEqual(item.action, self.manager.command_prompt)

@@ -1,4 +1,4 @@
-"""The Applications settings page."""
+"""The Applications page of the Configuration dialog."""
 
 import os
 from collections.abc import Callable
@@ -20,7 +20,7 @@ from dasha.widgets.tabs import TabPage
 from dasha.settings.cataloguelist import CataloguesDialog
 
 if TYPE_CHECKING:
-    from dasha.settings import SettingsDialog
+    from dasha.settings import ConfigurationDialog
 
 
 class InstallDialog(RunDialog):
@@ -42,8 +42,16 @@ class InstallDialog(RunDialog):
         self.group_box = self.options.add(
             TextBox(6, 24, 24, name="group", status="Blank: listed on its own")
         )
+        self.options.add(Label("Single Instance", 7, 2))
         self.single = self.options.add(
-            CheckBoxes(["Only one at a &time"], 7, 2, name="single_instance")
+            CheckBoxes(
+                ["&Enabled"],
+                7,
+                24,
+                checked=[0],
+                name="single_instance",
+                status="Only one copy of the application runs at a time",
+            )
         )
 
     def accept(self) -> None:
@@ -95,13 +103,15 @@ class EditDialog(Dialog):
                 status="Blank: listed on its own",
             )
         )
+        self.add(Label("Single Instance", 5, 1))
         self.single = self.add(
             CheckBoxes(
-                ["Only one at a &time"],
+                ["&Enabled"],
                 5,
-                1,
+                22,
                 checked=[0] if entry.single_instance else [],
                 name="single_instance",
+                status="Only one copy of the application runs at a time",
             )
         )
         self.add(Label("Virtual environment", 6, 1))
@@ -259,11 +269,11 @@ class ApplicationsTable(Table):
 class ApplicationsPage:  # pylint: disable=too-few-public-methods
     """Installed applications, with Install, Edit and Uninstall.
 
-    :param dialog: The settings dialog.
+    :param dialog: The Configuration dialog.
     :param page: Its tab page.
     """
 
-    def __init__(self, dialog: "SettingsDialog", page: TabPage) -> None:
+    def __init__(self, dialog: "ConfigurationDialog", page: TabPage) -> None:
         self.dialog = dialog
         self.manager = dialog.desktop_manager
         self.entries: list[AppEntry] = []
@@ -453,4 +463,4 @@ class ApplicationsPage:  # pylint: disable=too-few-public-methods
 
     def _changed(self) -> None:
         self.refresh()
-        self.dialog.desktop.refresh()
+        self.dialog.behaviour.refresh()

@@ -8,14 +8,13 @@ import unittest
 from typing import cast
 from unittest import mock
 
-from dasha import registry, theme
+from dasha import registry
 from dasha.canvas import Rect
 from dasha.dialog import Dialog, Popup
 from dasha.events import MouseEvent
 from dasha.manager import (
     PresentationManager,
     _catch_ending_signals,
-    _with_mnemonic,
     drawn_active,
 )
 from dasha.menu import Menu
@@ -47,32 +46,6 @@ class SettingsProblemTests(unittest.TestCase):
         self.manager.handle_resize(80, 24)
         self.manager.settings_path = self.home / "settings.toml"
         self.manager.colours_path = self.home / "colours.json"
-
-    def test_no_colours_file(self) -> None:
-        """With no colours file, choosing it does nothing."""
-        self.manager.colours_path = None
-        self.manager._use_colours_file()
-        self.assertEqual(self.manager.theme_name, "default")
-
-    def test_a_broken_colours_file(self) -> None:
-        """A broken colours file is said, and the theme stays."""
-        self.home.joinpath("colours.json").write_text("{not json", "utf-8")
-        self.manager._use_colours_file()
-        self.assertEqual(self.manager.shown, ["Themes"])
-        self.assertEqual(self.manager.theme_name, "default")
-
-    def test_a_theme_that_cannot_be_remembered(self) -> None:
-        """The colours are used even when the choice cannot be saved."""
-        self.home.joinpath("colours.json").write_text(
-            theme.theme_to_json(theme.DARK_THEME, "dark"), "utf-8"
-        )
-        self.manager.remember_theme = True
-        with mock.patch.object(
-            registry, "save_theme_setting", side_effect=OSError("read-only")
-        ):
-            self.manager._use_colours_file()
-        self.assertEqual(self.manager.shown, ["Themes"])
-        self.assertIsNone(self.manager.theme_name)
 
     def test_animations_and_mouse_that_cannot_be_remembered(self) -> None:
         """Each is used, and the problem said under its own title."""
@@ -168,10 +141,6 @@ class SmallPartsTests(unittest.TestCase):
         """A window not on the desktop is not drawn active behind a popup."""
         popup = Popup("", 10, 5)
         self.assertFalse(drawn_active(Window("W", Rect(2, 2, 5, 20)), popup, []))
-
-    def test_no_letter_left(self) -> None:
-        """A label whose letters are all taken gets no mnemonic."""
-        self.assertEqual(_with_mnemonic("ab", {"a", "b"}), "ab")
 
     def test_ending_signals(self) -> None:
         """Only the main thread catches them; ones it cannot catch are

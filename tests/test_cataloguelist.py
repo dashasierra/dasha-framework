@@ -10,7 +10,7 @@ from typing import Any
 from dasha import catalogue, catalogues
 from dasha.catalogues import Location
 from dasha.dialog import Dialog
-from dasha.settings import SettingsDialog
+from dasha.settings import ConfigurationDialog
 from dasha.settings.cataloguelist import AddCatalogueDialog, CataloguesDialog
 from tests.test_browse import sync
 from tests.test_catalogues import FRIENDS, OTHERS
@@ -276,7 +276,7 @@ class RemovingTests(Cataloguing):
         self.assertEqual(self.desktop.asked, [])
 
 
-class FromSettings(Cataloguing):
+class FromConfiguration(Cataloguing):
     """Catalogues... on the Applications page."""
 
     def setUp(self) -> None:
@@ -287,8 +287,8 @@ class FromSettings(Cataloguing):
         self.desktop.themes_folder = self.root / "themes"
 
     def test_the_button_opens_the_dialog(self) -> None:
-        """It is shown over Settings."""
-        dialog = SettingsDialog(self.desktop)
+        """It is shown over Configuration."""
+        dialog = ConfigurationDialog(self.desktop)
         seen: list[Any] = []
 
         def look(asked: Dialog) -> str:

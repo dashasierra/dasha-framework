@@ -64,7 +64,7 @@ Every source is pinned to one exact version, so that what is installed is what w
 4. If it needs a virtual environment (a `pypi` source, a `module`, or any `requirements`), one is made in `~/.dasha/venvs/<id>/` (see [Where things are kept](#where-things-are-kept)), and `pip install` is given the exact `name==version` that the entry names, and for a `module` from GitHub, the unpacked folder.
 5. The files are moved to `~/.dasha/files/<id>/`, the manifest is written, and the receipt is recorded in `~/.dasha/receipts/<id>.json`.
 
-An update does the same, replacing the files and reusing the virtual environment, so a failed update keeps the old files, manifest and receipt. What the user changed in Settings... → Applications → **Edit...** (the `name`, `group`, `single_instance` and `venv` of the manifest) is not undone: the receipt lists the settings that were changed (`"edited"`, left out when there are none), and an update or a reinstall writes those from the manifest as it is, and the rest from the entry. The one exception is `venv`: an entry that needs a virtual environment gets its own, whatever was chosen before, and the setting is then no longer the user's. The Edit dialog does not offer to change an environment that the catalogue made (the receipt says `"venv": true`), as an update installs into it. The manifest itself has no place for this, as older versions of Dasha Framework refuse a manifest with a setting they do not know. (Packages that pip had already changed in the environment stay changed.) A new version is found by comparing the receipt with the entry: a different `version`, or a different `source` (such as a new `commit`), is an update.
+An update does the same, replacing the files and reusing the virtual environment, so a failed update keeps the old files, manifest and receipt. What the user changed in Config... → Applications → **Edit...** (the `name`, `group`, `single_instance` and `venv` of the manifest) is not undone: the receipt lists the settings that were changed (`"edited"`, left out when there are none), and an update or a reinstall writes those from the manifest as it is, and the rest from the entry. The one exception is `venv`: an entry that needs a virtual environment gets its own, whatever was chosen before, and the setting is then no longer the user's. The Edit dialog does not offer to change an environment that the catalogue made (the receipt says `"venv": true`), as an update installs into it. The manifest itself has no place for this, as older versions of Dasha Framework refuse a manifest with a setting they do not know. (Packages that pip had already changed in the environment stay changed.) A new version is found by comparing the receipt with the entry: a different `version`, or a different `source` (such as a new `commit`), is an update.
 
 ## Where things are kept
 
@@ -153,7 +153,7 @@ There is no signature on the index: the Python standard library cannot check one
 
 ## More catalogues
 
-The main catalogue (called `dasha`) is always used. Others are added with `dasha add-catalogue NAME URL`, or **Settings → Applications → Catalogues...**, and are kept in `~/.dasha/catalogues.toml`:
+The main catalogue (called `dasha`) is always used. Others are added with `dasha add-catalogue NAME URL`, or **Config... → Applications → Catalogues...**, and are kept in `~/.dasha/catalogues.toml`:
 
 ```toml
 [[catalogue]]
@@ -203,11 +203,11 @@ dasha get-app ID --catalogue local
 dasha desktop
 ```
 
-In the desktop, Settings → Applications → Catalogues... lists the catalogues, and Browse... lists their applications. `dasha remove-catalogue local` takes it out again.
+In the desktop, Config... → Applications → Catalogues... lists the catalogues, and Browse... lists their applications. `dasha remove-catalogue local` takes it out again.
 
 ## Browsing from the desktop
 
-**Settings → Applications → Browse...** opens `dasha.browse.BrowseDialog`. It lists the catalogues (each fetched in turn, so one that fails does not hide the rest) with a search box, and describes the application chosen. The State column says **Got it** for an application installed from the catalogue it is in, **Update** when there is a newer version, **In use** when the id was installed from another catalogue (the button then says **Replace**), and **Unusable** for one that cannot run on this computer. The same rules apply as at the command prompt, with these differences, because the desktop owns the screen and keyboard:
+**Config... → Applications → Browse...** opens `dasha.browse.BrowseDialog`. It lists the catalogues (each fetched in turn, so one that fails does not hide the rest) with a search box, and describes the application chosen. The State column says **Got it** for an application installed from the catalogue it is in, **Update** when there is a newer version, **In use** when the id was installed from another catalogue (the button then says **Replace**), and **Unusable** for one that cannot run on this computer. The same rules apply as at the command prompt, with these differences, because the desktop owns the screen and keyboard:
 
 - The catalogue is fetched, and an application installed, in a worker thread (`browse.in_background`), which hands its result back with `manager.call_from_thread`. The desktop keeps drawing, and the dialog cannot be closed while an install runs, as a thread cannot be stopped half way. The network functions have their own deadlines, so it ends.
 - Everything that an install runs (`python -m venv`, and pip) has its output captured and its input closed (`quiet=True` in `appstore.install_entry`), so that nothing is printed over the screen or reads keys meant for the desktop. If pip fails, the last lines of its output are shown in the dialog, made safe to show.

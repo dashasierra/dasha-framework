@@ -196,6 +196,7 @@ class Application:
             return 0
         manager.use_saved_animations()  # animated as the desktop is
         manager.use_saved_escape_timeout()  # and waiting for keys as it does
+        manager.use_saved_submenu_delay()  # and opening submenus as it does
         manager.survive_errors = True  # fail softly, as the desktop does
         with terminal as real:
             manager.run(real)

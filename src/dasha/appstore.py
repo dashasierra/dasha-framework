@@ -247,7 +247,7 @@ def _environment(
 def _keeping_edits(
     app: AppEntry, previous: Receipt | None
 ) -> tuple[AppEntry, tuple[str, ...]]:
-    """What the user changed in Settings, kept over what the catalogue says.
+    """What the user changed in Configuration, kept over what the catalogue says.
 
     :param app: The entry that the catalogue gives.
     :param previous: What an earlier install left, if anything.

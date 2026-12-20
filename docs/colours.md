@@ -11,7 +11,8 @@ says what an application needs to know about colours.
 ## Themes
 
 A theme sets the colours of every part of the screen. To choose one, open
-the system menu (`≡`) and choose **Themes**. The whole screen changes at
+the system menu (`≡`), choose **Config...** and open its **Theme** page.
+The whole screen changes at
 once, including the windows of every application, with nothing to restart.
 Dasha Framework remembers your choice and starts with it next time.
 
@@ -66,10 +67,10 @@ Theme and colours files are at most 1 MiB (`theme.MAX_THEME_SIZE`). A theme
 given by name or path must be an ordinary file, not a folder or a named
 pipe.
 
-## Changing colours in Settings...
+## Changing colours in Config...
 
 To change colours without editing a file, open the system menu and choose
-**Settings...**. Its **Appearance** page shows the theme you are using, and
+**Config...**. Its **Theme** page shows the theme you are using, and
 a list of every part of the screen (the roles described below). Choose a
 role to see what it colours, then change its foreground and background, and
 whether it is bold, underlined or in reverse video. Shadows can also be
@@ -78,17 +79,17 @@ screen at once.
 
 The last colour in the foreground and background boxes, **Custom...**, asks
 for an RGB colour: type it as `#rrggbb`, or set its red, green and blue
-from 0 to 255, and the sample shows it. The **Desktop** page chooses how
-colours are drawn (see [RGB colours](#rgb-colours)).
+from 0 to 255, and the sample shows it. The **Behaviour** page chooses the
+**Display Colour Depth**, how colours are drawn (see [RGB colours](#rgb-colours)).
 
 - **OK** or **Apply** keeps the colours. A theme chosen unchanged is
-  remembered by name, as the Themes menu does. Changed colours are saved to
+  remembered by name. Changed colours are saved to
   the colours file (`~/.dasha/colours.json`, or the file named with
   `--colours`), which the desktop then starts with.
 - **Cancel** puts back the colours you had before.
 - **Save as...** saves the colours as a theme file. Saved in
-  `~/.dasha/themes/`, it becomes a theme of its own, offered by the
-  Themes menu.
+  `~/.dasha/themes/`, it becomes a theme of its own, offered on the
+  Theme page.
 - **Load...** reads a theme file, from anywhere, for you to use or change.
 
 ## Monochrome mode
@@ -107,16 +108,15 @@ true:
   `vt100`, and `COLORTERM` is not set).
 
 `--monochrome`, `--no-color` and `NO_COLOR` always take priority, and give the
-Monochrome theme exactly as the Themes menu does: the colours file's changes
+Monochrome theme exactly as choosing it does: the colours file's changes
 are left out, since they may add colours.
 
-`--monochrome` and `--no-color`, like choosing Monochrome from the Themes
-menu, only choose where to start: another theme can still be chosen while
+`--monochrome` and `--no-color`, like choosing Monochrome in Config...,
+only choose where to start: another theme can still be chosen while
 Dasha Framework runs.
 **`NO_COLOR` keeps out colour altogether.** While it is set:
 
-- the system menu's **Themes** is greyed out;
-- the **Appearance** page of Settings... is greyed out, and Settings...
+- the **Theme** page of Config... is greyed out, and Config...
   opens on Shortcuts;
 - an application asking for another theme (`set_theme`) is refused, and
   `set_theme` returns `False`;
@@ -127,8 +127,8 @@ To have colours again, remove `NO_COLOR` from the environment and start
 Dasha Framework again. It starts with the theme you chose before.
 
 An application running on its own, without the desktop, chooses its theme in
-the same way, from the same settings, so choosing Monochrome from the Themes
-menu covers it too. One that the desktop started has the desktop's theme.
+the same way, from the same settings, so choosing Monochrome in Config...
+covers it too. One that the desktop started has the desktop's theme.
 
 **No colours reach the screen under a theme that has none**, whatever an
 application asks for. Dasha Framework leaves them out as it draws, so this holds
@@ -150,7 +150,7 @@ dasha --init-colours
 ```
 
 A role added since the first release, such as `tabs.disabled`, is written to
-the file (by `--init-colours`, `--init-theme` or Settings...) only once it
+the file (by `--init-colours`, `--init-theme` or Config...) only once it
 differs from the base theme, so that an earlier release of Dasha Framework,
 such as one an application has in its own virtual environment, can still
 read the file. Add it yourself to change it: every role is listed under
@@ -190,7 +190,7 @@ The file chooses a base theme (`"default"`, `"dark"`, `"monochrome"` or
 
 How colours are drawn depends on what the terminal can show:
 
-| Colour depth | Settings... | RGB colours | Colours 16 to 255 |
+| Colour depth | Config... | RGB colours | Colours 16 to 255 |
 | --- | --- | --- | --- |
 | `24bit` | 24-bit colour | As they are | As they are |
 | `256` | 256 colours | The nearest of the 256-colour palette | As they are |
@@ -206,8 +206,8 @@ Dasha Framework chooses the depth by itself (`auto`): 24-bit colour when the
 whose console always shows it; 16 colours when `TERM` is `linux` (the Linux
 console), `cons25` or `ansi`; otherwise 256 colours. To choose for
 yourself, run Dasha Framework with `-d 24bit`, `-d 256` or `-d 16` (the long
-form is `--colour-depth`; `auto` is the default), or choose on the
-**Desktop** page of Settings.... Either way, the choice is kept in
+form is `--colour-depth`; `auto` is the default), or choose the **Display Colour Depth** on the
+**Behaviour** page of Config.... Either way, the choice is kept in
 `~/.dasha/settings.toml` as `colour_depth`, so Dasha Framework starts with it
 from then on, until you choose again; `-d auto` goes back to letting
 Dasha Framework decide.

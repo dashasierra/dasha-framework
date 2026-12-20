@@ -449,7 +449,7 @@ class ApplicationsMenuTests(unittest.TestCase):
     """The installed applications menu, popped up from the status bar."""
 
     def test_only_once_registered(self) -> None:
-        """Run... appears once, after About; the applications, in order."""
+        """Run... appears once, after Config...; the applications, in order."""
         manager = PresentationManager()
         names = [item.label for item in manager.system_menu.items]
         self.assertNotIn("&Run...", names)
@@ -458,7 +458,7 @@ class ApplicationsMenuTests(unittest.TestCase):
         items = manager.system_menu.items
         self.assertEqual(
             [item.label for item in items[:3]],
-            ["&About", "&Run...", "S&ettings..."],
+            ["&Config...", "&Run...", "&Prompt"],
         )
         self.assertEqual(
             [item.label for item in manager.applications_menu.items],

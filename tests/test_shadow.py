@@ -198,18 +198,18 @@ class MenuShadowLayeringTests(unittest.TestCase):
         """On a short screen the shadow stops at the status bar."""
         window = Window("W", Rect(1, 0, 5, 40))
         manager = PresentationManager(windows=[window])
-        manager.handle_resize(40, 11)
-        # The system menu (About, Settings..., Themes, Animations, Command
-        # prompt, -, Shutdown): rows 1-9.
+        manager.handle_resize(40, 9)
+        # The system menu (Config..., Prompt, Help, -, Shutdown):
+        # rows 1-7.
         manager.handle_event("f10")
         rect = manager.menu_bar.dropdown_rect(40)
         assert rect is not None
-        canvas = Canvas(40, 11)
+        canvas = Canvas(40, 9)
         manager.compose(canvas)
         # The right-hand strip darkens the window's body...
         self.assertEqual(canvas.cell(2, rect.right)[1], SHADOW)
         # ...but the bottom strip would be on the status bar row: untouched.
-        status_row = 10
+        status_row = 8
         self.assertEqual(rect.bottom, status_row)
         for column in range(40):
             self.assertEqual(

@@ -270,7 +270,7 @@ dasha uninstall-app notepad
   `get-app` and `update-apps` use all of them, and `--catalogue NAME` (or an
   address) only one. An id that is in more than one needs `--catalogue` to say
   which. See [the catalogue](catalogue.md#more-catalogues).
-- **Settings → Applications → Browse...** does the same in the desktop: see [the catalogue](catalogue.md#browsing-from-the-desktop).
+- **Config... → Applications → Browse...** does the same in the desktop: see [the catalogue](catalogue.md#browsing-from-the-desktop).
 
 **Starting them.** `dasha` needs to be told what to run, and with nothing
 shows its usage and an error (exit code 2), as for any mistake in its
@@ -293,7 +293,7 @@ and nothing starts. The ids in `autostart` are ids only.
 after those (one that is in both starts once), and so does `dasha-desktop ID
 ...`, which is `dasha desktop` under a name of its own (in a PyInstaller
 build, a copy of the program named `dasha-desktop`). No application can have
-the id `desktop`: `install-app` and Settings... refuse it
+the id `desktop`: `install-app` and Config... refuse it
 (`registry.DESKTOP_ID`).
 
 `dasha ID ...` runs only the applications named, by id or name, just as an
@@ -578,7 +578,7 @@ title bar restores it under the pointer without an animation.
 Animations are off unless something turns them on. The desktop
 (`dasha desktop`) turns them on, unless the user last turned them off, and so
 does an application running on its own in a terminal. While Dasha Framework is
-running, the system menu's **Animations: On** (or **Off**) item switches
+running, the **Behaviour** page of Config... switches
 them, and the desktop remembers the choice (`set_animations`,
 `remember_animations`) by writing `animations = false` to
 `~/.dasha/settings.toml`.
@@ -998,8 +998,12 @@ window.context_menu = Menu(
   where they cannot be chosen, and with their shortcuts on the right. Down
   and Up (`menu_down`, `menu_up`) move between the items that can be
   chosen. Enter (`menu_choose`), an item's letter or a click chooses an
-  item, and Right (`menu_right`) opens a submenu beside it. Escape, Left in
-  a submenu, or a click outside closes the menu. The chosen item runs once
+  item, and Right (`menu_right`) opens a submenu beside it. The item under
+  the mouse is highlighted as it moves, and a submenu item opens its submenu
+  once the mouse has rested on it for `PresentationManager.submenu_delay`
+  seconds (400 ms, or `submenu_delay` in `~/.dasha/settings.toml`; the
+  Behaviour page of Config... changes it, and 0 opens it at once). Escape,
+  Left in a submenu, or a click outside closes the menu. The chosen item runs once
   the menu has closed, so it can show dialogs of its own.
 - **Built-in menus.** Text boxes and text areas have a menu of their own
   unless they are given another: Undo, Cut, Copy, Paste and Select all, each
@@ -1319,7 +1323,7 @@ Afterwards, `path` is the full path of the chosen file, and `directory` and
 `change_directory(path)` shows another folder. Notepad's File menu uses the
 file dialog for Open... and Save as..., and so does the Demo application.
 
-**About.** About in the system menu calls `about_box()`, which shows
+**About.** About, in the system menu's Help submenu, calls `about_box()`, which shows
 `about_message` (by default the name and version) in an `information`
 dialog titled `about_title`. Set these two attributes on the manager to give
 an application its own About box.
@@ -1332,14 +1336,13 @@ application running on its own (`Application.run`, or `dasha APP`) has
 no system menu. The active application's menus and its Window menu come
 next, so the bar changes as the user moves between applications' windows.
 
-The system menu holds About, Run... (to run a script once),
-Settings... (see [Settings](#settings-dashasettings)), Themes, Animations
-(see [Animations](#animations)), Command prompt and, after a separator,
-Shutdown; on the desktop, Help comes just before Settings.... Minimised
+The system menu holds Config... (which shows the Configuration dialog,
+see [Configuration](#configuration-dashasettings)), Run... (to run a script once),
+Prompt, Help (a submenu of About and, on the desktop, Contents) and, after a
+separator, Shutdown. Minimised
 windows that belong
 to no application are listed above all of these. A menu's `on_open` is called just before the menu opens, to
-bring its items up to date; Themes uses it to list the theme files present
-at that moment. In an application in its own process, `on_open` is called
+bring its items up to date. In an application in its own process, `on_open` is called
 there when the desktop opens the menu, and the new items show a moment
 later. The system menu is an ordinary `Menu`, stored in
 `PresentationManager.system_menu`, so more items can be added to it:
@@ -1595,7 +1598,7 @@ The desktop has help of its own, in the package's `helppages` folder, which
 `PresentationManager.use_own_help` turns on. A `PresentationManager` has none
 by default, nor does the desktop of an application running on its own. It is
 for when no application is active, and for the desktop's own dialogs
-(Settings... has a topic for each page). Otherwise, F1 belongs to the active
+(Config... has a topic for each page). Otherwise, F1 belongs to the active
 application, so one with no help has none, whatever the desktop has.
 
 ### Pages (`dasha.markdown`)
@@ -1700,7 +1703,7 @@ reaches Dasha Framework.
 A lone Escape is told apart from the start of a longer key sequence by
 waiting `escape_timeout` (100 ms) for more. Over a slow or jittery
 connection, where an arrow key can be taken for Escape followed by typing,
-users can raise it in Settings..., or with `escape_timeout` in
+users can raise it in Config..., or with `escape_timeout` in
 `settings.toml` (in milliseconds).
 
 ### Key releases
@@ -1758,7 +1761,7 @@ Some further points:
   pointer. With `PresentationManager.show_mouse` on, the cell under the
   mouse is drawn inverted. It is off by default; `-m` (`--show-mouse`),
   `show_mouse = true` in `settings.toml`, the `show_mouse` key
-  (`` Alt+` `` by default) and Settings... turn it on, and each of them is
+  (`` Alt+` `` by default) and Config... turn it on, and each of them is
   remembered for next time.
 
 ## Drawing (`dasha.canvas`, `dasha.style`)
@@ -1822,8 +1825,8 @@ and green buttons on a grey desktop). A user's
 likes; each file in `~/.dasha/themes/` adds another theme; and
 `--monochrome`, `--no-color` or `NO_COLOR` selects the monochrome theme.
 
-The theme can be changed while Dasha Framework is running, from the system menu's
-Themes or by an application calling `set_theme`.
+The theme can be changed while Dasha Framework is running, from Config... in the
+system menu or by an application calling `set_theme`.
 `PresentationManager.set_theme` installs the theme, redraws the screen, and
 sends the theme to each application running in its own process. Widgets read their colours from their class each time
 they are drawn, so they pick up a new theme automatically. A window that
@@ -1959,13 +1962,14 @@ which there is no screen to recover on. `survive_errors` is off by
 default, so that code and tests using a `PresentationManager` fail at once
 on a bug.
 
-## Settings (`dasha.settings`)
+## Configuration (`dasha.settings`)
 
-Settings... in the desktop's system menu lets the user change, from within
+Config... in the desktop's system menu (the Configuration dialog) lets the user change, from within
 Dasha Framework, everything that the command line and the settings files
 configure: the theme and every colour, the shortcuts, the desktop's own
 settings (animations, how colours are drawn, showing the mouse, how long
-Escape waits, and the applications to start with the desktop) and the
+Escape waits, how long a context menu's submenu waits before it opens, and
+the applications to start with the desktop) and the
 installed applications. Changes show at once, in every application, and are
 saved to the files the desktop reads when it starts (`~/.dasha/colours.json`,
 `shortcuts.json` and `settings.toml`, or the files named on the command
@@ -1977,7 +1981,7 @@ the shortcuts in effect. An application that shows key hints in its menus
 makes them again in `shortcuts_changed()` (see
 [Applications](#applications-dashaapplication)), and a window that keeps its
 own copy of a style updates it in `theme_changed`.
-[How it works](internals.md#settings-dashasettings) describes the dialog's
+[How it works](internals.md#configuration-dashasettings) describes the dialog's
 pages and how the files are saved.
 
 ## The terminal (`dasha.terminal`)
@@ -1997,7 +2001,7 @@ All drawing is done with ANSI/VT escape sequences, which work the same way
 locally and over SSH, so an application needs nothing special to run over
 SSH.
 
-**The command prompt.** Command prompt in the system menu, or Alt+F12 (the
+**The command prompt.** Prompt in the system menu, or Alt+F12 (the
 `command_prompt` shortcut), gives the terminal back to the user's own shell,
 so that they can run commands without shutting the desktop down.
 Applications carry on in their own processes meanwhile, and the whole

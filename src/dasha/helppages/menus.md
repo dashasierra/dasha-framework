@@ -17,13 +17,10 @@ The system menu is the one at the far left, which is there whichever application
 
 | Item | What it does |
 |---|---|
-| About | Says which version of Dasha Desktop this is |
+| Config... | Changes [the configuration](configuration.md) |
 | Run... | [Runs a program](running.md) that is not installed |
-| Help | Opens this help |
-| Settings... | Changes [the settings](settings.md) |
-| Themes | Changes the colours of everything on the screen (greyed out while `NO_COLOR` is set) |
-| Animations | Turns the animations of windows and menus on or off |
-| Command prompt | Leaves for a command prompt: type `exit` to come back |
+| Prompt | Leaves for a command prompt: type `exit` to come back |
+| Help | Opens a submenu: **About** says which version of Dasha Desktop this is, and **Contents** opens this help |
 | Shutdown | Shuts Dasha Desktop down, closing every application |
 
 It also lists any minimised windows, to go back to them. The [applications](applications.md), to start one or switch to one, pop up from the name at the left of the status bar.

@@ -11,7 +11,7 @@ from multiprocessing.connection import Client, Connection, Pipe, wait
 from pathlib import Path
 from typing import Any, cast
 
-from dasha import theme
+from dasha import registry, theme
 from dasha.application import Application
 from dasha.border import Border
 from dasha.clipboard import CLIPBOARD, TEXT, Clipboard, ClipboardItem
@@ -213,8 +213,21 @@ class ClientManager(PresentationManager):
         CLIPBOARD.listeners.append(self._clipboard_changed)
         name = welcome.get("theme_name")
         self.theme_name = name if isinstance(name, str) else None
+        self._use_submenu_delay(welcome.get("submenu_delay"))  # not sent by older ones
         if isinstance(welcome.get("clipboard"), str):
             self._clipboard_arrived({"type": "clipboard", "text": welcome["clipboard"]})
+
+    def _use_submenu_delay(self, milliseconds: object) -> None:
+        """Use the desktop's submenu delay, if it is a sensible one.
+
+        :param milliseconds: The delay the desktop sent.
+        """
+        if (
+            isinstance(milliseconds, int)
+            and not isinstance(milliseconds, bool)
+            and milliseconds in registry.SUBMENU_DELAY_RANGE
+        ):
+            self.submenu_delay = milliseconds / 1000
 
     @property
     def can_show_dialogs(self) -> bool:
@@ -490,6 +503,7 @@ class ClientManager(PresentationManager):
             "shortcuts": lambda m: self.set_shortcuts(
                 Shortcuts.from_desktop(m["shortcuts"])
             ),
+            "submenu_delay": lambda m: self._use_submenu_delay(m.get("milliseconds")),
             "active": lambda m: self._activated(m.get("id")),
             "menu": self._menu_message,
             "menu_open": self._menu_opening,

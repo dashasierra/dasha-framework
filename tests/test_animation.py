@@ -320,25 +320,20 @@ class MenuAnimationTests(Animated):
 
 
 class ToggleTests(unittest.TestCase):
-    """The system menu's Animations, and the setting."""
+    """The animations setting."""
 
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(directory.cleanup)
         self.settings = Path(directory.name) / "settings.toml"
 
-    def test_system_menu_toggles(self) -> None:
-        """The system menu toggles animations."""
+    def test_not_remembered_unless_asked(self) -> None:
+        """Turning animations on or off is not remembered unless asked."""
         manager = PresentationManager()
         manager.settings_path = self.settings
-        item = next(i for i in manager.system_menu.items if "nimations" in i.label)
-        self.assertEqual(item.label, "A&nimations: Off")
-        assert item.action is not None
-        item.action()
+        manager.set_animations(True)
         self.assertTrue(manager.animations)
-        manager.bar_menus()
-        self.assertEqual(item.label, "A&nimations: On")
-        self.assertFalse(self.settings.exists())  # not remembered unless asked
+        self.assertFalse(self.settings.exists())
 
     def test_remembered_when_asked(self) -> None:
         """A desktop remembers animations turned off, and on again."""
