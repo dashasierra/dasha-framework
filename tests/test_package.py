@@ -83,7 +83,7 @@ class SurroundingsTests(unittest.TestCase):
                 sys.executable,
                 "-m",
                 "unittest",
-                "tests.test_theme_switching.StartingTests",
+                "tests.test_theme.StartingTests",
                 "tests.test_crash_restore.CrashRestoreTests",
                 "tests.test_robustness.HangTests.test_wait_keeps_it",
             ],

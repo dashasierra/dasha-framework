@@ -7,8 +7,9 @@ import shutil
 import sys
 import tempfile
 import unittest
+import venv
 from collections.abc import Callable
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from multiprocessing import Pipe
@@ -214,3 +215,76 @@ def assert_lines_shown(test: unittest.TestCase, text: str, output: str) -> None:
         if line.strip():
             pattern = gap.join(re.escape(word) for word in line.split())
             test.assertRegex(shown, pattern, f"line {line!r} not on screen")
+
+
+SCRIPT = """from dasha.application import Application
+from dasha.canvas import Rect
+from dasha.window import Window
+import helper
+
+
+class Script(Application):
+    name = "Script"
+
+    def start(self) -> None:
+        self.open(Window(helper.TITLE, Rect(2, 2, 6, 30)))
+
+
+if __name__ == "__main__":
+    raise SystemExit("not run as __main__")
+"""
+
+
+class Home(unittest.TestCase):
+    """A test with its own ~/.dasha: apps, venvs, lend and settings."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve()
+        # pylint: disable-next=import-outside-toplevel
+        from dasha import registry
+
+        for name, value in (
+            ("MANIFEST_FOLDER", self.root / "apps"),
+            ("VENV_FOLDER", self.root / "venvs"),
+            ("SETTINGS_PATH", self.root / "settings.toml"),
+        ):
+            patcher = mock.patch.object(registry, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.script = self.write("scripts/script.py", SCRIPT)
+        self.write("scripts/helper.py", 'TITLE = "From a script"\n')
+
+    def write(self, name: str, text: str) -> Path:
+        """Write a file; return its path.
+
+        :param name: Relative file name.
+        :param text: Its contents.
+        """
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def command(self, *args: str) -> tuple[int, str, str]:
+        """Run ``dasha``; return exit code, stdout and stderr.
+
+        :param args: Command-line arguments.
+        """
+        # pylint: disable-next=import-outside-toplevel
+        from dasha.__main__ import main
+
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def make_venv(self, name: str = "venv") -> Path:
+        """A real virtual environment, without pip.
+
+        :param name: Folder name.
+        """
+        path = self.root / name
+        venv.create(path, with_pip=False)
+        return path

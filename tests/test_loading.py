@@ -33,7 +33,7 @@ from tests.hosted_apps import (
 from tests.support import hosted, pipe, serving, tests_importable
 from tests.test_hosting import drain, of_type
 from tests.test_robustness import StepTerminal
-from tests.test_waiting_dialogs import state
+from tests.test_dialog import state
 
 SYSTEM = "≡"
 """The system menu's title."""

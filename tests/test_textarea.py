@@ -1,5 +1,8 @@
-"""Tests for text areas: many lines of text to edit."""
+"""Tests for text areas: many lines of text to edit, word wrap, line numbers and big
+files."""
 
+import random
+import time
 import unittest
 
 from dasha.canvas import Canvas, Rect
@@ -7,7 +10,9 @@ from dasha.clipboard import Clipboard, ClipboardItem
 from dasha.events import MouseEvent
 from dasha.manager import PresentationManager
 from dasha.shortcuts import Shortcuts
+from dasha.theme import DARK_THEME, DEFAULT_THEME, MONOCHROME_THEME
 from dasha.widgets import TextArea, TextBox
+from dasha.widgets.textarea import NUMBERS_BAR
 from dasha.window import Window
 
 
@@ -322,6 +327,477 @@ class WheelThenClickTests(unittest.TestCase):
         other.scroll_to(20, 0)
         other.focus(area)
         self.assertEqual(other.scroll_row, 20)
+
+
+FOX = "The quick brown fox jumps over the lazy dog"
+
+
+def wrapping_editor(
+    text: str, width: int = 12, wrap: bool = True
+) -> tuple[Window, TextArea]:
+    """A window holding a text area.
+
+    :param text: The text.
+    :param width: Interior width.
+    :param wrap: Whether lines wrap.
+    """
+    window = Window("W", Rect(0, 0, 8, width + 2), resizable=True)
+    area = window.add(TextArea(0, 0, text=text, word_wrap=wrap))
+    return window, area
+
+
+def wrapped_rows(window: Window) -> list[str]:
+    """The text area's rows as shown.
+
+    :param window: The window.
+    """
+    canvas = Canvas(window.rect.width, window.rect.height)
+    window.paint(canvas, True)
+    interior = window.interior
+    return [
+        canvas.text(row)[interior.column : interior.right].rstrip()
+        for row in range(interior.row, interior.bottom)
+    ]
+
+
+class _Keys(unittest.TestCase):
+    """Pressing keys in a text area."""
+
+    def setUp(self) -> None:
+        self.keys = Shortcuts()
+
+    def key(self, area: TextArea, *names: str) -> None:
+        """Press keys in the text area.
+
+        :param area: The text area.
+        :param names: The keys.
+        """
+        for name in names:
+            area.handle_key(name, self.keys)
+
+
+class WrapTests(_Keys):
+    """How lines are broken into rows."""
+
+    def test_off_by_default(self) -> None:
+        """Off by default."""
+        window = Window("W", Rect(0, 0, 8, 14))
+        area = window.add(TextArea(0, 0, text=FOX))
+        self.assertFalse(area.word_wrap)
+        self.assertEqual(area.rect.width, len(FOX) + 1)
+        self.assertEqual(wrapped_rows(window)[:2], [FOX[:12], ""])
+
+    def test_breaks_after_spaces(self) -> None:
+        """Breaks after spaces."""
+        window, area = wrapping_editor(FOX)
+        self.assertEqual(
+            wrapped_rows(window),
+            ["The quick", "brown fox", "jumps over", "the lazy", "dog", ""],
+        )
+        self.assertEqual(area.rect.width, 12)
+        self.assertEqual(area.lines, [FOX])  # the text is as it was
+
+    def test_long_word_broken_within(self) -> None:
+        """A word longer than a row is broken where the row ends."""
+        window, _ = wrapping_editor("a supercalifragilistic word")
+        self.assertEqual(
+            wrapped_rows(window)[:4], ["a", "supercalifr", "agilistic", "word"]
+        )
+
+    def test_tabs_measured(self) -> None:
+        """A tab takes the columns it is drawn as."""
+        window, _ = wrapping_editor("\tone two three")
+        self.assertEqual(wrapped_rows(window)[:2], ["    one two", "three"])
+
+    def test_typing_wraps_again(self) -> None:
+        """Typing wraps again."""
+        window, area = wrapping_editor("one two")
+        self.assertEqual(area.rect.height, 6)
+        area.cursor = (0, 7)
+        for char in " three four five six seven eight nine":
+            self.key(area, char)
+        self.assertEqual(
+            wrapped_rows(window),
+            ["one two", "three four", "five six", "seven eight", "nine", ""],
+        )
+        self.key(area, "enter", *"ten eleven twelve")
+        self.assertEqual(area.rect.height, 7)
+        self.assertEqual(area.cursor, (1, 17))
+        self.assertEqual(window.scroll_row, 1)  # the cursor's row in view
+        area.text = "short"
+        self.assertEqual(area.rect.height, 6)
+
+    def test_resizing_wraps_again(self) -> None:
+        """A wider window takes more on each row."""
+        window, area = wrapping_editor(FOX)
+        window.resize(22, 8)
+        self.assertEqual(area.rect.width, 20)
+        self.assertEqual(
+            wrapped_rows(window)[:3],
+            ["The quick brown fox", "jumps over the lazy", "dog"],
+        )
+
+    def test_turned_on_and_off(self) -> None:
+        """Turning word wrap off lets the line run on again."""
+        window, area = wrapping_editor(FOX, wrap=False)
+        area.word_wrap = True
+        self.assertEqual(wrapped_rows(window)[1], "brown fox")
+        area.word_wrap = False
+        self.assertEqual(area.rect.width, len(FOX) + 1)
+        self.assertEqual(wrapped_rows(window)[1], "")
+
+
+class CursorTests(_Keys):
+    """Moving about wrapped lines."""
+
+    def test_cursor_on_its_row(self) -> None:
+        """The cursor on its row."""
+        window, area = wrapping_editor(FOX)
+        area.cursor = (0, 12)  # in "brown"
+        canvas = Canvas(14, 8)
+        window.paint(canvas, True)
+        self.assertEqual(canvas.cursor, (2, 3))
+        area.cursor = (0, 10)  # just after "quick ": the next row
+        window.paint(canvas, True)
+        self.assertEqual(canvas.cursor, (2, 1))
+
+    def test_up_and_down_go_by_rows(self) -> None:
+        """Up and Down go by rows."""
+        _, area = wrapping_editor(FOX)
+        area.cursor = (0, 7)  # "The qui|ck"
+        self.key(area, "down")
+        self.assertEqual(area.cursor, (0, 17))  # "brown f|ox"
+        self.key(area, "down", "down")
+        self.assertEqual(area.cursor, (0, 38))  # "the laz|y dog"
+        self.key(area, "up")
+        self.assertEqual(area.cursor, (0, 27))  # "jumps o|ver"
+        area.cursor = (0, 30)  # "jumps over| ", before the space ending its row
+        self.key(area, "up")
+        self.assertEqual(area.cursor, (0, 19))  # "brown fox| ": that row is shorter
+
+    def test_down_onto_the_next_line(self) -> None:
+        """From a line's last row, Down goes to the next line's first."""
+        _, area = wrapping_editor(FOX + "\nend")
+        area.cursor = (0, 41)  # "d|og"
+        self.key(area, "down")
+        self.assertEqual(area.cursor, (1, 1))
+        self.key(area, "up")
+        self.assertEqual(area.cursor, (0, 41))
+
+    def test_home_and_end_take_the_line(self) -> None:
+        """Home and End take the line."""
+        _, area = wrapping_editor(FOX)
+        area.cursor = (0, 17)
+        self.key(area, "end")
+        self.assertEqual(area.cursor, (0, len(FOX)))
+        self.key(area, "home")
+        self.assertEqual(area.cursor, (0, 0))
+
+    def test_click_on_a_row(self) -> None:
+        """A click on a row."""
+        window, area = wrapping_editor(FOX)
+        window.handle_mouse(MouseEvent("press", "left", 3, 3))
+        self.assertEqual(area.cursor, (0, 22))  # "ju|mps"
+        window.handle_mouse(MouseEvent("press", "left", 5, 12))
+        self.assertEqual(area.cursor, (0, len(FOX)))
+
+    def test_selection_across_rows(self) -> None:
+        """Selection across rows."""
+        window, area = wrapping_editor(FOX)
+        area.select((0, 12), (0, 22))  # "own fox ju"
+        canvas = Canvas(14, 8)
+        window.paint(canvas, True)
+        selected = [
+            (row, column)
+            for row in range(1, 7)
+            for column in range(1, 13)
+            if canvas.cell(row, column)[1] == TextArea.selected_style
+        ]
+        self.assertEqual(selected[0], (2, 3))
+        self.assertIn((2, 10), selected)  # the space at the row's end
+        self.assertEqual(selected[-1], (3, 2))
+        self.assertNotIn((2, 11), selected)
+
+
+class LargeWrappedTextTests(unittest.TestCase):
+    """Word wrap on a big text keeps typing quick."""
+
+    def test_typing_is_quick(self) -> None:
+        """Typing is quick."""
+        line = "The quick brown fox jumps over the lazy dog, now and again.\t1234"
+        window = Window("Big", Rect(0, 0, 25, 42), resizable=True)
+        area = window.add(
+            TextArea(0, 0, text="\n".join([line] * 100_000), word_wrap=True)
+        )
+        canvas = Canvas(42, 25)
+        shortcuts = Shortcuts()
+        area.cursor = (50_000, 10)
+        start = time.perf_counter()
+        for char in "typing ":
+            area.handle_key(char, shortcuts)
+        window.paint(canvas, True)
+        self.assertLess(time.perf_counter() - start, 0.25)
+        self.assertEqual(area.cursor, (50_000, 17))
+
+
+TEXT = "The quick brown fox jumps over the lazy dog\nshort\n\nlast"
+
+
+def numbered_editor(
+    text: str = TEXT, word_wrap: bool = False
+) -> tuple[Window, TextArea]:
+    """A window with a numbered text area.
+
+    :param text: The text.
+    :param word_wrap: Whether lines wrap.
+    """
+    window = Window("W", Rect(0, 0, 8, 26), resizable=True)
+    area = window.add(TextArea(0, 0, text=text, line_numbers=True, word_wrap=word_wrap))
+    return window, area
+
+
+def painted(window: Window) -> Canvas:
+    """The window, painted.
+
+    :param window: The window.
+    """
+    canvas = Canvas(window.rect.width, window.rect.height)
+    window.paint(canvas, True)
+    return canvas
+
+
+def numbered_rows(window: Window) -> list[str]:
+    """The interior's rows, trimmed.
+
+    :param window: The window.
+    """
+    canvas = painted(window)
+    interior = window.interior
+    return [
+        canvas.text(row)[interior.column : interior.right].rstrip()
+        for row in range(interior.row, interior.bottom)
+    ]
+
+
+class NumbersTests(unittest.TestCase):
+    """The column of numbers."""
+
+    def test_off_by_default(self) -> None:
+        """A text area has no numbers unless asked."""
+        window = Window("W", Rect(0, 0, 8, 24))
+        area = window.add(TextArea(0, 0, text=TEXT))
+        self.assertFalse(area.line_numbers)
+        self.assertEqual(area.numbers_width, 0)
+        self.assertEqual(numbered_rows(window)[0], "The quick brown fox ju")
+
+    def test_numbers_right_aligned_before_a_bar(self) -> None:
+        """Numbers are right-aligned before a bar."""
+        window, _ = numbered_editor()
+        edge = NUMBERS_BAR
+        self.assertEqual(
+            numbered_rows(window),
+            [
+                f"  1{edge}The quick brown fox",
+                f"  2{edge}short",
+                f"  3{edge}",
+                f"  4{edge}last",
+                f"   {edge}",
+                f"   {edge}",
+            ],
+        )
+
+    def test_wider_from_line_1000(self) -> None:
+        """999 lines fit three digits; the thousandth makes it four."""
+        _, area = numbered_editor("\n".join("x" * 999))
+        self.assertEqual(area.numbers_width, 4)
+        area.insert("\n")
+        self.assertEqual(len(area.lines), 1000)
+        self.assertEqual(area.numbers_width, 5)
+        area.handle_key("backspace", Shortcuts())
+        self.assertEqual(area.numbers_width, 4)
+
+    def test_wrapped_line_numbered_on_its_first_row(self) -> None:
+        """A wrapped line is numbered once."""
+        window, area = numbered_editor(word_wrap=True)
+        edge = NUMBERS_BAR
+        self.assertEqual(
+            numbered_rows(window)[:5],
+            [
+                f"  1{edge}The quick brown fox",
+                f"   {edge}jumps over the lazy",
+                f"   {edge}dog",
+                f"  2{edge}short",
+                f"  3{edge}",
+            ],
+        )
+        self.assertEqual(area.rect.width, 24)
+
+    def test_widening_wraps_again(self) -> None:
+        """Widening the numbers rewraps."""
+        _, area = numbered_editor("word " * 4 + "\n" * 998, word_wrap=True)
+        self.assertEqual(area.lines[0], "word " * 4)
+        self.assertEqual(area.rect.width, 24)
+        self.assertEqual(area.numbers_width, 4)  # 999 lines
+        area.cursor = (998, 0)
+        area.insert("\n")
+        self.assertEqual(area.numbers_width, 5)
+
+    def test_cursor_after_the_numbers(self) -> None:
+        """The cursor shows in the text, past the numbers."""
+        window, area = numbered_editor()
+        area.cursor = (1, 2)
+        self.assertEqual(painted(window).cursor, (2, 1 + 4 + 2))
+
+    def test_numbers_stay_as_the_window_scrolls_sideways(self) -> None:
+        """Numbers stay while scrolling sideways."""
+        window, area = numbered_editor()
+        area.handle_key("end", Shortcuts())
+        self.assertGreater(window.scroll_column, 0)
+        first = numbered_rows(window)[0]
+        self.assertTrue(first.startswith(f"  1{NUMBERS_BAR}"))
+        self.assertTrue(first.endswith("lazy dog"))
+        canvas = painted(window)
+        assert canvas.cursor is not None
+        self.assertEqual(canvas.cursor[0], 1)
+        self.assertGreater(canvas.cursor[1], 4)
+
+    def test_clicks(self) -> None:
+        """Clicks on text and numbers."""
+        window, area = numbered_editor()
+        window.handle_mouse(MouseEvent("press", "left", 1, 7))
+        self.assertEqual(area.cursor, (0, 2))
+        window.handle_mouse(MouseEvent("press", "left", 2, 2))
+        self.assertEqual(area.cursor, (1, 0))
+
+    def test_turned_on_and_off(self) -> None:
+        """Turning numbers off gives their columns back to the text."""
+        window, area = numbered_editor(word_wrap=True)
+        area.line_numbers = False
+        self.assertEqual(numbered_rows(window)[0], "The quick brown fox")
+        self.assertEqual(
+            numbered_rows(window)[1], "jumps over the lazy dog"
+        )  # room now
+        area.line_numbers = True
+        self.assertEqual(
+            numbered_rows(window)[0], f"  1{NUMBERS_BAR}The quick brown fox"
+        )
+
+    def test_colours(self) -> None:
+        """The numbers have a colour of their own, in every theme."""
+        window, _ = numbered_editor()
+        canvas = painted(window)
+        self.assertEqual(canvas.cell(1, 3), ("1", TextArea.number_style))
+        self.assertEqual(canvas.cell(1, 4), (NUMBERS_BAR, TextArea.number_style))
+        for colours in (DEFAULT_THEME, DARK_THEME, MONOCHROME_THEME):
+            self.assertIn("textarea.numbers", colours)
+
+
+LINES = 100_000
+LINE = "The quick brown fox jumps over the lazy dog, now and again.\t1234"
+
+BOUND = 0.25
+"""Most seconds per step."""
+
+
+def big_editor() -> tuple[Window, TextArea]:
+    """A window of 80 by 25 holding 100,000 lines of text."""
+    window = Window("Big", Rect(0, 0, 25, 80), resizable=True)
+    area = window.add(TextArea(0, 0, text="\n".join([LINE] * LINES)))
+    area.clipboard = Clipboard()
+    return window, area
+
+
+class LargeTextTests(unittest.TestCase):
+    """Editing a big text takes no longer than editing a short one."""
+
+    def setUp(self) -> None:
+        self.window, self.area = big_editor()
+        self.shortcuts = Shortcuts()
+        self.canvas = Canvas(80, 25)
+
+    def timed(self, label: str, action: object) -> None:
+        """Run an action and check it was quick.
+
+        :param label: What it does.
+        :param action: The callable.
+        """
+        assert callable(action)
+        start = time.perf_counter()
+        action()
+        took = time.perf_counter() - start
+        self.assertLess(took, BOUND, f"{label} took {took:.3f}s")
+
+    def key(self, name: str, times: int = 1) -> None:
+        """Press a key in the text area.
+
+        :param name: The key.
+        :param times: How many times.
+        """
+        for _ in range(times):
+            self.area.handle_key(name, self.shortcuts)
+
+    def paint(self) -> None:
+        """Paint the window."""
+        self.window.paint(self.canvas, True)
+
+    def test_loading_is_quick(self) -> None:
+        """Loading the text takes about as long as splitting it into lines."""
+        text = "\n".join([LINE] * LINES)
+        self.assertGreater(len(text), 5_000_000)
+        start = time.perf_counter()
+        TextArea(0, 0, text=text)
+        self.assertLess(time.perf_counter() - start, 8 * BOUND)
+
+    def test_typing_moving_and_painting(self) -> None:
+        """Typing, moving and painting are quick."""
+        self.timed("painting", self.paint)
+        # A hundred together, so even a few milliseconds each of work in
+        # proportion to the text adds up to more than the bound.
+        self.timed("typing", lambda: self.key("x", times=100))
+        self.timed("a new line", lambda: self.key("enter"))
+        self.timed("Backspace", lambda: self.key("backspace"))
+        self.timed("moving to the end", lambda: self.key("ctrl+end"))
+        self.timed("painting at the end", self.paint)
+        self.timed("typing at the end", lambda: self.key("z"))
+        self.timed("moving up a page", lambda: self.key("pageup"))
+        self.timed("undoing", lambda: self.key("ctrl+z"))
+        self.timed("moving to the start", lambda: self.key("ctrl+home"))
+        self.timed("painting at the start", self.paint)
+        self.assertEqual(self.area.lines[0], "x" * 100 + LINE)
+        self.assertEqual(self.area.cursor, (0, 0))
+        self.assertEqual(len(self.area.lines), LINES)
+
+    def test_width_follows_the_widest_line(self) -> None:
+        """The width follows the widest line."""
+        interior = self.window.interior.width
+        self.assertEqual(self.area.rect.width, interior)  # the lines fit
+        self.key("end")
+        for _ in range(40):
+            self.key("x")
+        widest = len(self.area.lines[0].expandtabs(self.area.tab_size))
+        self.assertGreater(widest, interior)
+        self.assertEqual(self.area.rect.width, widest + 1)
+        self.key("ctrl+y")  # the widest line goes
+        self.assertEqual(self.area.rect.width, interior)
+        self.area.select((0, 0), (LINES - 1, len(LINE)))
+        self.key("delete")
+        self.assertEqual(self.area.lines, [""])
+        self.assertEqual(self.area.rect.width, interior)
+
+    def test_random_edits_keep_the_width_right(self) -> None:
+        """Random edits keep the width right."""
+        rng = random.Random(1)
+        window = Window("Small", Rect(0, 0, 12, 30), resizable=True)
+        area = window.add(TextArea(0, 0, text="one\ntwo\tthree\n\nfour"))
+        area.clipboard = Clipboard()
+        typed = ("x", "\t", "enter", "backspace", "delete", "ctrl+y", "ctrl+z",
+                "alt+z", "up", "down", "end", "home", "shift+down", "shift+end",
+                "ctrl+x", "ctrl+v", "ctrl+a")  # fmt: skip
+        for _ in range(2000):
+            area.handle_key(rng.choice(typed), self.shortcuts)
+            widest = max(len(line.expandtabs(area.tab_size)) for line in area.lines)
+            expected = max(widest + 1, window.interior.width)
+            self.assertEqual(area.rect.width, expected, area.lines)
 
 
 if __name__ == "__main__":

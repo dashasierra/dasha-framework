@@ -18,7 +18,7 @@ from dasha import appstore, catalogue, catalogues, install, net, receipts, regis
 from dasha.catalogue import Catalogue, CatalogueEntry, Source, parse_entry
 from dasha.receipts import Receipt
 from dasha.registry import read_manifest, venv_python
-from tests.test_install import Home
+from tests.support import Home
 
 COMMIT = "a" * 40
 NEWER = "c" * 40

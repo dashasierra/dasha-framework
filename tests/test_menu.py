@@ -1,13 +1,16 @@
-"""Tests for menus and the menu bar."""
+"""Tests for menus and the menu bar, submenus, inert menus, and a window's own Window
+menu."""
 
 # pylint: disable=protected-access
 
 import unittest
+from typing import cast
 from unittest import mock
 from functools import partial
 
 from dasha.border import SINGLE
 from dasha.canvas import Canvas, Rect
+from dasha.dialog import Dialog, confirm
 from dasha.events import MouseEvent
 from dasha.manager import PresentationManager
 from dasha.menu import (
@@ -20,9 +23,15 @@ from dasha.menu import (
     separator,
     split_mnemonic,
     unique_mnemonics,
+    SUBMENU_MARK,
 )
+from dasha.terminal import Terminal
 from dasha.window import Window
+from dasha.windowmenu import window_menu
 from tests.hosted_apps import Hello, Helpful
+from tests.support import without_styles
+from tests.test_application import Notes, Scripted
+from tests.test_manager import FakeTerminal
 
 
 class MnemonicTests(unittest.TestCase):
@@ -499,6 +508,492 @@ class MenuBarGapTests(unittest.TestCase):
             used = self.menu_bar.handle_mouse(MouseEvent("release", "left", 2, 3), 80)
         self.assertTrue(used)
         self.assertEqual(self.chosen, [])
+
+
+class SubmenuTests(unittest.TestCase):
+    """File > Recent > Older, with letters that overlap on purpose."""
+
+    def setUp(self) -> None:
+        self.chosen: list[str] = []
+        say = self.chosen.append
+        self.older = Menu(
+            "Older",
+            [
+                MenuItem("&Ancient", lambda: say("ancient")),
+                MenuItem("&Dusty", lambda: say("dusty"), "Ctrl+D"),
+            ],
+        )
+        self.recent = Menu(
+            "Recent",
+            [
+                MenuItem("&Draft", lambda: say("draft")),
+                MenuItem("&Older", submenu=self.older, status="Older files"),
+                MenuItem("&Notes", lambda: say("notes")),
+            ],
+        )
+        self.file = Menu(
+            "&File",
+            [
+                MenuItem("&New", lambda: say("new")),
+                MenuItem("&Recent", submenu=self.recent),
+                MenuItem("&Delete", lambda: say("delete")),
+            ],
+        )
+        self.help = Menu("&Help", [MenuItem("&About", lambda: say("about"))])
+        self.menu_bar = MenuBar()
+        self.menu_bar.set_menus([self.file, self.help])
+        self.menu_bar.lines = 24
+
+    def keys(self, *names: str) -> None:
+        """Press keys at the menu bar.
+
+        :param names: The keys.
+        """
+        for name in names:
+            self.menu_bar.handle_key(name)
+
+    # Opening and closing
+
+    def test_item_with_a_submenu_is_enabled_and_marked(self) -> None:
+        """An item with a submenu can be chosen, and shows ►."""
+        item = self.file.items[1]
+        self.assertTrue(item.is_available)
+        self.menu_bar.open(0)
+        canvas = Canvas(60, 24)
+        self.menu_bar.paint(canvas)
+        self.assertIn(SUBMENU_MARK, canvas.text(3))
+
+    def test_right_enter_left_and_escape(self) -> None:
+        """Right, Enter, Left and Escape."""
+        self.keys("f10", "down", "right")
+        self.assertEqual(self.menu_bar.open_menus, [self.file, self.recent])
+        self.keys("down", "enter")
+        self.assertEqual(self.menu_bar.open_menus, [self.file, self.recent, self.older])
+        self.keys("left")
+        self.assertEqual(self.menu_bar.open_menus, [self.file, self.recent])
+        self.keys("escape")
+        self.assertEqual(self.menu_bar.open_menus, [self.file])
+        self.keys("right", "f10")
+        self.assertFalse(self.menu_bar.is_open)
+        self.keys("f10", "escape")
+        self.assertFalse(self.menu_bar.is_open)
+
+    def test_right_on_a_plain_item_goes_to_the_next_menu(self) -> None:
+        """Right on a plain item goes to the next menu."""
+        self.keys("f10", "down", "right")  # Recent open, Draft highlighted
+        self.keys("right")
+        self.assertIs(self.menu_bar.open_menu, self.help)
+        self.assertEqual(len(self.menu_bar.open_menus), 1)
+
+    def test_choosing_in_a_submenu(self) -> None:
+        """Choosing in a submenu."""
+        self.keys("f10", "down", "right", "enter")
+        self.assertEqual(self.chosen, ["draft"])
+        self.assertFalse(self.menu_bar.is_open)
+
+    def test_status_is_the_innermost_item(self) -> None:
+        """The highlighted item is the one in the innermost open menu."""
+        self.keys("f10", "down", "right", "down")
+        self.assertEqual(self.menu_bar.highlighted, self.recent.items[1])
+
+    # Letters, innermost first
+
+    def test_innermost_open_menu_wins(self) -> None:
+        """The innermost open menu wins."""
+        self.keys("f10", "r", "o", "d")
+        self.assertEqual(self.chosen, ["dusty"])
+
+    def test_then_the_menu_out_from_it(self) -> None:
+        """With Recent open, D is Draft; with only File open, Delete."""
+        self.keys("f10", "r", "d")
+        self.keys("f10", "d")
+        self.assertEqual(self.chosen, ["draft", "delete"])
+
+    def test_letters_from_further_out(self) -> None:
+        """Letters from further out."""
+        self.keys("f10", "r", "o", "n")
+        self.keys("f10", "r", "o")
+        self.keys("e")  # in no menu: ignored, everything stays open
+        self.assertEqual(len(self.menu_bar.open_menus), 3)
+        self.keys("h")
+        self.assertIs(self.menu_bar.open_menu, self.help)
+        self.assertEqual(self.chosen, ["notes"])
+
+    def test_closed_submenus_do_not_count(self) -> None:
+        """A letter only in a submenu that is not showing does nothing."""
+        self.keys("f10", "a")  # Ancient is in Older, which is not open
+        self.assertEqual(self.chosen, [])
+        self.assertEqual(self.menu_bar.open_menus, [self.file])
+
+    def test_shortcut_hints_reach_submenus(self) -> None:
+        """An item's shortcut works from a submenu too, open or closed."""
+        self.assertTrue(self.menu_bar.handle_key("ctrl+d"))
+        self.keys("f10", "ctrl+d")
+        self.assertEqual(self.chosen, ["dusty", "dusty"])
+        self.assertFalse(self.menu_bar.is_open)
+
+    def test_a_menu_inside_itself_is_safe(self) -> None:
+        """A submenu that contains its own parent does not loop forever."""
+        self.older.items.append(MenuItem("&Back", submenu=self.recent))
+        self.assertIsNone(self.menu_bar.item_for_shortcut("ctrl+q"))
+
+    def test_greyed_out_submenu_stays_shut(self) -> None:
+        """A greyed-out submenu stays shut."""
+        self.file.items[1].enabled = lambda: False  # Recent
+        self.assertIsNone(self.menu_bar.item_for_shortcut("ctrl+d"))
+        self.keys("f10", "r")
+        self.assertEqual(self.menu_bar.open_menus, [self.file])
+        self.keys("right")  # nothing to open here: on to the next menu, as ever
+        self.assertNotIn(self.recent, self.menu_bar.open_menus)
+        self.assertEqual(self.chosen, [])
+
+    def test_shortcut_key_while_its_item_runs(self) -> None:
+        """Chosen by its shortcut, an item can see which key: only then."""
+        seen: list[object] = []
+        self.older.items[1].action = lambda: seen.append(self.menu_bar.shortcut_key)
+        self.menu_bar.handle_key("ctrl+d")
+        self.keys("f10", "r", "o", "d")  # by letters: no key to pass on
+        self.assertEqual(seen, ["ctrl+d", None])
+        self.assertIsNone(self.menu_bar.shortcut_key)
+
+    # Placement
+
+    def test_beside_its_item(self) -> None:
+        """Beside its item."""
+        self.keys("f10", "r", "o")
+        drop, recent, older = self.menu_bar.level_rects(80, 24)
+        self.assertEqual(recent.row + 1, drop.row + 1 + 1)  # level with Recent
+        self.assertEqual(older.row + 1, recent.row + 1 + 1)  # level with Older
+        self.assertGreater(recent.column, drop.column)
+        self.assertGreater(older.column, recent.column)
+
+    def test_to_the_left_when_there_is_no_room(self) -> None:
+        """To the left without room."""
+        self.menu_bar.set_menus([self.help, self.file])  # File further along
+        self.menu_bar.open(1)
+        self.keys("r", "o")
+        _, recent, older = self.menu_bar.level_rects(50, 24)
+        self.assertLess(older.column, recent.column)
+        self.assertEqual(older.right, recent.column + self.menu_bar.frame_padding)
+
+    def test_kept_on_the_screen(self) -> None:
+        """Kept on the screen."""
+        self.keys("f10", "r", "o")
+        for rect in self.menu_bar.level_rects(22, 24):
+            self.assertGreaterEqual(rect.column, 0)
+            self.assertLessEqual(rect.right, 22)
+        rects = self.menu_bar.level_rects(80, 6)
+        self.assertLessEqual(rects[-1].bottom, 6)
+        self.assertGreaterEqual(rects[-1].row, 1)
+
+    # The mouse
+
+    def move(self, row: int, column: int) -> None:
+        """A mouse move with no button.
+
+        :param row: Screen row.
+        :param column: Screen column.
+        """
+        self.menu_bar.handle_mouse(MouseEvent("move", "none", row, column), 80)
+
+    def click(self, row: int, column: int, action: str = "press") -> None:
+        """A left-button event.
+
+        :param row: Screen row.
+        :param column: Screen column.
+        :param action: Mouse action.
+        """
+        self.menu_bar.handle_mouse(MouseEvent(action, "left", row, column), 80)
+
+    def test_hover_opens_and_closes_submenus(self) -> None:
+        """Hovering opens and closes submenus."""
+        self.menu_bar.open(0)
+        drop = self.menu_bar.level_rects(80)[0]
+        self.move(drop.row + 2, drop.column + 4)  # Recent
+        self.assertEqual(self.menu_bar.open_menus, [self.file, self.recent])
+        self.move(drop.row + 3, drop.column + 4)  # Delete
+        self.assertEqual(self.menu_bar.open_menus, [self.file])
+
+    def test_click_in_a_submenu(self) -> None:
+        """Clicks in a submenu."""
+        self.menu_bar.open(0)
+        drop = self.menu_bar.level_rects(80)[0]
+        self.click(drop.row + 2, drop.column + 4)  # Recent: opens
+        recent = self.menu_bar.level_rects(80)[1]
+        self.click(recent.row + 3, recent.column + 4)  # Notes
+        self.assertEqual(self.chosen, ["notes"])
+        self.menu_bar.open(0)
+        self.click(20, 70)
+        self.assertFalse(self.menu_bar.is_open)
+
+    def test_release_after_dragging_chooses(self) -> None:
+        """Press on the title, drag into a submenu, release on an item."""
+        self.click(0, 2)
+        drop = self.menu_bar.level_rects(80)[0]
+        self.menu_bar.handle_mouse(
+            MouseEvent("drag", "left", drop.row + 2, drop.column + 4), 80
+        )
+        recent = self.menu_bar.level_rects(80)[1]
+        row, column = recent.row + 1, recent.column + 4  # Draft
+        self.menu_bar.handle_mouse(MouseEvent("drag", "left", row, column), 80)
+        self.click(row, column, "release")
+        self.assertEqual(self.chosen, ["draft"])
+
+    # Shadows
+
+    def test_submenu_shadow_stays_off_the_status_bar(self) -> None:
+        """Submenu shadows stay off the status bar."""
+        window = Window("W", Rect(2, 0, 5, 30), menus=[self.file])
+        manager = PresentationManager(windows=[window])
+        manager.handle_resize(60, 9)
+        manager.handle_event("alt+f")
+        manager.handle_event("r")
+        manager.handle_event("o")
+        canvas = Canvas(60, 9)
+        manager.compose(canvas)
+        status_styles = {canvas.cell(8, column)[1] for column in range(60)}
+        self.assertNotIn(manager.menu_bar.shadow_style, status_styles)
+
+
+BURGER = PresentationManager.system_menu_title
+
+
+class InertMenuBarTests(unittest.TestCase):
+    """Inert menus show, but do not open, by any way in."""
+
+    def setUp(self) -> None:
+        self.chosen: list[str] = []
+        say = self.chosen.append
+        self.menu_bar = MenuBar()
+        self.first = Menu(
+            title="&Apps", items=[MenuItem(label="&Go", action=lambda: say("go"))]
+        )
+        self.second = Menu(
+            title="&File",
+            items=[MenuItem(label="&Save", action=lambda: say("save"), shortcut="F2")],
+        )
+        self.third = Menu(
+            title="&Edit", items=[MenuItem(label="&Cut", action=lambda: say("cut"))]
+        )
+        self.menu_bar.set_menus(
+            menus=[self.first, self.second, self.third], inert=[1, 2]
+        )
+
+    def test_keys_do_not_open_them(self) -> None:
+        """Keys do not open inert menus."""
+        self.assertFalse(self.menu_bar.handle_key(key="alt+f"))
+        self.assertFalse(self.menu_bar.handle_key(key="f2"))
+        self.assertEqual(self.chosen, [])
+        self.menu_bar.handle_key(key="f10")
+        self.assertIs(self.menu_bar.open_menu, self.first)
+        self.menu_bar.handle_key(key="right")
+        self.assertIs(self.menu_bar.open_menu, self.first)  # round, past both
+        self.menu_bar.handle_key(key="left")
+        self.assertIs(self.menu_bar.open_menu, self.first)
+        self.menu_bar.handle_key(key="e")  # Edit's letter, with a menu open
+        self.assertIs(self.menu_bar.open_menu, self.first)
+
+    def test_right_and_left_keep_the_highlight(self) -> None:
+        """Right and Left keep the highlight."""
+        say = self.chosen.append
+        self.first.items.append(MenuItem(label="&Stop", action=lambda: say("stop")))
+        self.menu_bar.handle_key(key="f10")
+        self.menu_bar.handle_key(key="down")
+        self.menu_bar.handle_key(key="right")
+        self.assertIs(self.menu_bar.highlighted, self.first.items[1])
+        self.menu_bar.handle_key(key="left")
+        self.assertIs(self.menu_bar.highlighted, self.first.items[1])
+
+    def test_clicks_do_not_open_them(self) -> None:
+        """A click on an inert title, or moving over one, opens nothing."""
+        file_title = self.menu_bar.title_spans[1]
+        click = MouseEvent(
+            action="press", button="left", row=0, column=file_title.column
+        )
+        self.assertTrue(self.menu_bar.handle_mouse(event=click, columns=80))
+        self.assertFalse(self.menu_bar.is_open)
+        self.menu_bar.handle_key(key="f10")
+        move = MouseEvent(action="move", button="none", row=0, column=file_title.column)
+        self.menu_bar.handle_mouse(event=move, columns=80)
+        self.assertIs(self.menu_bar.open_menu, self.first)
+
+    def test_an_open_menu_turning_inert_closes(self) -> None:
+        """One that is open when it turns inert closes."""
+        self.menu_bar.set_menus(menus=[self.first, self.second, self.third])
+        self.menu_bar.handle_key(key="alt+f")
+        self.assertIs(self.menu_bar.open_menu, self.second)
+        self.menu_bar.set_menus(menus=[self.first, self.second, self.third], inert=[1])
+        self.assertFalse(self.menu_bar.is_open)
+
+    def test_all_inert(self) -> None:
+        """Nothing to open: F10 opens nothing."""
+        self.menu_bar.set_menus(menus=[self.first, self.second], inert=[0, 1])
+        self.menu_bar.handle_key(key="f10")
+        self.assertFalse(self.menu_bar.is_open)
+
+
+class BehindADialogTests(unittest.TestCase):
+    """The active application's menus stay on the bar behind a dialog."""
+
+    def setUp(self) -> None:
+        self.manager = PresentationManager()
+        self.manager.handle_resize(columns=80, lines=24)
+        self.notes = self.manager.launch(application=Notes)
+
+    def titles(self) -> list[str]:
+        """The titles on the menu bar."""
+        return [menu.title for menu in self.manager.bar_menus()]
+
+    def test_shown_but_inert(self) -> None:
+        """File and Window stay, inert; the system menu still works."""
+        self.manager.add(window=confirm(title="Notes", message="Save the changes?"))
+        self.assertEqual(self.titles(), [BURGER, "&File", "&Window"])
+        self.assertEqual(self.manager.inert_menus(), [1, 2])
+        canvas = Canvas(width=80, height=24)
+        self.manager.compose(canvas=canvas)
+        self.assertTrue(canvas.text(row=0).startswith(f"  {BURGER}  File  Window"))
+
+    def test_a_menu_after_the_window_menu_is_inert_too(self) -> None:
+        """The menu after the Window menu waits for the dialog as well."""
+        self.notes.menus.append(Menu("&Help", after_window=True))
+        self.manager.add(window=confirm(title="Notes", message="Save the changes?"))
+        self.assertEqual(self.titles(), [BURGER, "&File", "&Window", "&Help"])
+        self.assertEqual(self.manager.inert_menus(), [1, 2, 3])
+
+    def test_standalone_every_menu_inert(self) -> None:
+        """With no system menu, the whole bar is the application's: inert."""
+        self.manager.show_system_menu = False
+        self.manager.add(window=Dialog(title="Q", width=20, height=6))
+        self.assertEqual(self.titles(), ["&File", "&Window"])
+        self.assertEqual(self.manager.inert_menus(), [0, 1])
+
+    def test_usable_again_after(self) -> None:
+        """Once the dialog is gone, the menus can be used again."""
+        dialog = Dialog(title="Q", width=20, height=6)
+        self.manager.add(window=dialog)
+        self.manager.remove(window=dialog)
+        self.assertEqual(self.manager.inert_menus(), [])
+
+    def test_a_window_with_menus_of_its_own(self) -> None:
+        """Not a dialog: its own menus show, and can be used."""
+        self.manager.add(
+            window=Window(title="W", rect=Rect(2, 2, 5, 20), menus=[Menu("&Own")])
+        )
+        self.assertEqual(self.titles(), [BURGER, "&Own"])
+        self.assertEqual(self.manager.inert_menus(), [])
+
+    def test_while_execute_waits(self) -> None:
+        """Inert behind a waiting dialog."""
+        manager = Scripted()
+        manager.launch(application=Notes)
+        answers: list[object] = []
+
+        def ask() -> None:
+            answers.append(
+                manager.execute(dialog=confirm(title="Notes", message="Sure?"))
+            )
+
+        manager.actions += [ask, manager.quit]
+        terminal = FakeTerminal(
+            inputs=["x", "\x1b[21~", "\x1bf", "\r", "x"], sizes=[(80, 24)]
+        )
+        manager.run(terminal=cast(Terminal, terminal))
+        self.assertEqual(answers, ["ok"])
+        shown = without_styles(terminal.output.getvalue())
+        self.assertIn("Sure?", shown)
+        self.assertIn("File  Window", shown)
+
+
+def labels(menu: Menu) -> list[str]:
+    """A menu's labels; separators as "".
+
+    :param menu: The menu.
+    """
+    return [item.label for item in menu.items]
+
+
+class WindowMenuTests(unittest.TestCase):
+    """What a window's Window menu offers, and what each item does."""
+
+    def setUp(self) -> None:
+        self.manager = PresentationManager()
+        self.manager.handle_resize(80, 24)
+        self.back = Window("Back", Rect(1, 0, 6, 20), closable=True)
+        self.window = Window(
+            "Front",
+            Rect(3, 10, 8, 30),
+            resizable=True,
+            maximisable=True,
+            minimisable=True,
+            closable=True,
+        )
+        for window in (self.back, self.window):
+            self.manager.add(window)
+
+    def choose(self, menu: Menu, label: str) -> None:
+        """Run an item's action.
+
+        :param menu: The menu.
+        :param label: The item's label.
+        """
+        item = next(item for item in menu.items if item.label == label)
+        assert item.action is not None
+        item.action()
+
+    def test_everything_a_window_allows(self) -> None:
+        """Every item, with the keys from the shortcuts."""
+        menu = window_menu(self.manager, self.window)
+        self.assertEqual(menu.title, "&Window")
+        self.assertTrue(menu.lists_minimised)
+        self.assertEqual(
+            [label for label in labels(menu) if label],
+            [
+                "Ma&ximise / restore",
+                "Mi&nimise",
+                "&Move",
+                "&Size",
+                "Send to &back",
+                "Nex&t window",
+                "&Close",
+            ],
+        )
+        maximise = menu.items[0]
+        self.assertEqual(
+            maximise.shortcut, self.manager.shortcuts.hint("maximise_window")
+        )
+
+    def test_only_what_it_allows(self) -> None:
+        """A plain window: no Maximise, Minimise or Size."""
+        menu = window_menu(self.manager, self.back)
+        for missing in ("Ma&ximise / restore", "Mi&nimise", "&Size"):
+            self.assertNotIn(missing, labels(menu))
+        self.assertIn("&Move", labels(menu))
+
+    def test_the_items_act_on_the_window(self) -> None:
+        """Maximise, send to back, next window, minimise and close."""
+        menu = window_menu(self.manager, self.window)
+        self.choose(menu, "Ma&ximise / restore")
+        self.assertTrue(self.window.maximised)
+        self.choose(menu, "Ma&ximise / restore")
+        self.assertFalse(self.window.maximised)
+        self.choose(menu, "Send to &back")
+        self.assertIs(self.manager.windows[0], self.window)
+        self.choose(menu, "Nex&t window")
+        self.assertIs(self.manager.windows[-1], self.window)
+        self.choose(menu, "Mi&nimise")
+        self.assertIn(self.window, self.manager.minimised)
+        self.manager.show_window(self.window)
+        self.choose(menu, "&Close")
+        self.assertNotIn(self.window, self.manager.windows)
+
+    def test_move_and_size_start_adjusting(self) -> None:
+        """Move and Size start moving or resizing it with the keyboard."""
+        menu = window_menu(self.manager, self.window)
+        self.choose(menu, "&Move")
+        self.assertTrue(self.window.adjusting)
+        self.manager.handle_event("enter")
+        self.choose(menu, "&Size")
+        self.assertTrue(self.window.adjusting)
 
 
 if __name__ == "__main__":
