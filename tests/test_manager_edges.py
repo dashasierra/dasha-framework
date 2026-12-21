@@ -513,6 +513,13 @@ class EventTests(Case):
         self.manager._drag_thumb(window, MouseEvent("drag", "left", 5, 5))
         window.scroll_to.assert_not_called()
 
+    def test_an_unknown_action_in_a_drag_is_ignored(self) -> None:
+        """Only a release ends a drag: anything else leaves it going."""
+        drag = mock.Mock()
+        self.manager._drag = drag
+        self.manager.handle_mouse(MouseEvent("unknown", "left", 5, 5))
+        self.assertIs(self.manager._drag, drag)
+
     def test_a_right_press_on_empty_desktop(self) -> None:
         """Nothing to pop up."""
         self.manager._right_press(MouseEvent("press", "right", 5, 40))
