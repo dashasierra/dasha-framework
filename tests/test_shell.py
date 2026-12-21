@@ -12,7 +12,11 @@ from io import StringIO
 from unittest.mock import MagicMock, patch
 
 from dasha import shell
+from dasha.pseudoterminal import open_pty
 import tests.support  # pylint: disable=unused-import  # cleans the environment
+
+PATIENCE = 20.0
+"""How long a program may take, at most, before the test fails."""
 
 # Not on Windows, where the tests using it are skipped.
 SIGTTOU: int = getattr(signal, "SIGTTOU", 0)
@@ -101,6 +105,17 @@ class RunTests(unittest.TestCase):
         self.assertEqual(after, before)
         shell._do_nothing(signal.SIGINT, None)  # and it does nothing
 
+    def test_a_signal_that_cannot_be_caught_is_left(self) -> None:
+        """A number that is no signal here is skipped, and the others caught."""
+        before = signal.getsignal(signal.SIGINT)
+        during = []
+        # SIG_DFL is 0, which is no signal on any system.
+        with patch.object(shell, "_QUIET_SIGNALS", ("SIG_DFL", "SIGINT")):
+            with shell._quiet_signals():
+                during.append(signal.getsignal(signal.SIGINT))
+        self.assertEqual(during, [shell._do_nothing])
+        self.assertEqual(signal.getsignal(signal.SIGINT), before)
+
     def test_not_on_the_main_thread(self) -> None:
         """Not on the main thread."""
         seen: list[object] = []
@@ -148,6 +163,68 @@ class TakeBackTests(unittest.TestCase):
         """Already the desktop's, or not a terminal: nothing is done."""
         self.take_back(456).assert_not_called()
         self.take_back(OSError("not a terminal")).assert_not_called()
+
+    def test_not_allowed_to_take_it_back(self) -> None:
+        """If the system refuses, the terminal is left, and the signal put back."""
+        stdin = MagicMock()
+        stdin.fileno.return_value = 0
+        before = signal.getsignal(SIGTTOU)
+        with (
+            patch("sys.stdin", stdin),
+            patch("os.getpgrp", return_value=456),
+            patch("os.tcgetpgrp", return_value=123),
+            patch("os.tcsetpgrp", side_effect=PermissionError) as tcsetpgrp,
+        ):
+            shell._take_back_terminal()
+        tcsetpgrp.assert_called_once_with(0, 456)
+        self.assertEqual(signal.getsignal(SIGTTOU), before)
+
+
+@unittest.skipIf(sys.platform == "win32", "process groups are not Windows'")
+class TakeBackOnATerminalTests(unittest.TestCase):
+    """The terminal taken back on a real one, from a real process group."""
+
+    def run_on_a_terminal(self, then: str) -> str:
+        """Hand a terminal to another group, run code there, and see the result.
+
+        :param then: Python code that runs once another group has the terminal.
+        """
+        code = (
+            "import os, subprocess, sys, threading\n"
+            "from dasha import shell\n"
+            "other = subprocess.Popen(\n"
+            "    [sys.executable, '-c', 'import time; time.sleep(60)'],\n"
+            "    process_group=0,\n"
+            ")\n"
+            "os.tcsetpgrp(0, other.pid)\n" + then + "other.kill()\n"
+            "other.wait()\n"
+        )
+        source = os.path.dirname(os.path.dirname(os.path.abspath(shell.__file__)))
+        output = bytearray()
+        pty = open_pty()
+        pty.on_output = output.extend
+        self.addCleanup(pty.close)
+        pty.start([sys.executable, "-c", code], env=dict(os.environ, PYTHONPATH=source))
+        self.assertTrue(pty.wait(PATIENCE))
+        return output.decode()
+
+    def test_the_terminal_comes_back(self) -> None:
+        """A shell that kept the terminal's foreground has it taken from it."""
+        output = self.run_on_a_terminal(
+            "shell._take_back_terminal()\n"
+            "print('ours', os.tcgetpgrp(0) == os.getpgrp(), flush=True)\n"
+        )
+        self.assertIn("ours True", output)
+
+    def test_not_from_another_thread(self) -> None:
+        """Only the main thread may change how SIGTTOU is handled: it leaves it."""
+        output = self.run_on_a_terminal(
+            "thread = threading.Thread(target=shell._take_back_terminal)\n"
+            "thread.start()\n"
+            "thread.join()\n"
+            "print('theirs', os.tcgetpgrp(0) == other.pid, flush=True)\n"
+        )
+        self.assertIn("theirs True", output)
 
 
 if __name__ == "__main__":
