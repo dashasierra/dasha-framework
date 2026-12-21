@@ -50,13 +50,25 @@ def update_available(receipt: Receipt, entry: CatalogueEntry) -> bool:
 # Installing
 
 
+def _suits(entry: CatalogueEntry, version: tuple[int, ...] | str) -> bool:
+    """Whether a Python's version will do for an application.
+
+    :param entry: The application.
+    :param version: The version, or why there is none.
+    """
+    if isinstance(version, str):
+        return False
+    return catalogue.python_problem(entry.compatibility, version) is None
+
+
 class PythonCheck:
-    """Whether an application's Python is new enough.
+    """Which Python an application runs on, and whether it will do.
 
     An application that has a virtual environment runs on that environment's
     Python: the one it was made with, or, for a new one, the one that would
-    make it (``--python``, or the Python that runs Dasha). Any other runs on
-    the Python that runs Dasha. Each Python is asked its version once.
+    make it (``--python``, or the Python that runs Dasha, or else the newest
+    one installed that will do). Any other runs on the Python that runs Dasha.
+    Each Python is asked its version once.
 
     :param python: The ``--python`` given, if any.
     """
@@ -65,6 +77,7 @@ class PythonCheck:
         self.python = python
         self._base: list[str] | str | None = None
         self._seen: dict[str, tuple[int, ...] | str] = {}
+        self._others: list[tuple[tuple[int, ...], list[str]]] | None = None
 
     def _probe(self, key: str, command: list[str] | str) -> tuple[int, ...] | str:
         """A Python's version, or why there is none.
@@ -87,9 +100,48 @@ class PythonCheck:
             self._base = install.base_python(self.python)
         return self._base
 
+    def _installed(self) -> list[tuple[tuple[int, ...], list[str]]]:
+        """The other Pythons that environments can be made with, newest first."""
+        if self._others is None:
+            found = [
+                (version, command)
+                for command in install.installed_pythons()
+                if (version := install.python_version(command)) is not None
+                and version >= install.MINIMUM_PYTHON
+            ]
+            self._others = sorted(found, key=lambda item: item[0], reverse=True)
+        return self._others
+
     def prepare(self) -> None:
-        """Ask the Python that new environments are made with, which takes a moment."""
+        """Ask the Pythons that environments are made with, which takes a moment."""
         self._probe("new", self._base_command())
+        if self.python is None:
+            self._installed()
+
+    def choose(
+        self, entry: CatalogueEntry
+    ) -> tuple[list[str] | str, tuple[int, ...] | str]:
+        """The Python to make a new environment with, and its version.
+
+        :param entry: The application.
+        :returns: The command and its version; each is why there is none, if so.
+        """
+        command = self._base_command()
+        version = self._probe("new", command)
+        if self.python is None and not _suits(entry, version):
+            for found, other in self._installed():
+                if _suits(entry, found):
+                    return other, found
+        return command, version
+
+    def _existing(self, entry: CatalogueEntry) -> Path | None:
+        """The Python of the environment an application already has, if any.
+
+        :param entry: The application.
+        """
+        interpreter = registry.venv_python(registry.VENV_FOLDER / entry.id)
+        previous = receipts.read_receipt(entry.id) if interpreter.exists() else None
+        return interpreter if previous is not None and previous.venv else None
 
     def version(self, entry: CatalogueEntry) -> tuple[int, ...] | str | None:
         """The version of Python that an application runs on.
@@ -100,11 +152,24 @@ class PythonCheck:
         """
         if not entry.needs_venv:
             return None
-        interpreter = registry.venv_python(registry.VENV_FOLDER / entry.id)
-        previous = receipts.read_receipt(entry.id) if interpreter.exists() else None
-        if previous is not None and previous.venv:
+        if (interpreter := self._existing(entry)) is not None:
             return self._probe(f"venv:{entry.id}", [str(interpreter)])
-        return self._probe("new", self._base_command())
+        return self.choose(entry)[1]
+
+    def note(self, entry: CatalogueEntry) -> list[str]:
+        """What to say if a Python other than the usual one is to be used.
+
+        :param entry: The application.
+        """
+        if not entry.needs_venv or self._existing(entry) is not None:
+            return []
+        command, version = self.choose(entry)
+        if command == self._base_command() or isinstance(version, str):
+            return []
+        number = ".".join(map(str, version))
+        return [
+            f"Its environment is made with Python {number}: {printable(command[0])}"
+        ]
 
     def problem(self, entry: CatalogueEntry) -> str | None:
         """Why an application cannot be used here, or ``None``.
@@ -218,14 +283,14 @@ def _environment(
     entry: CatalogueEntry,
     *,
     previous: Receipt | None,
-    python: str | None,
+    pythons: PythonCheck,
     quiet: bool,
 ) -> tuple[Path | None, bool]:
     """The virtual environment to install into, and whether it is new.
 
     :param entry: The application.
     :param previous: What an earlier install left, if anything.
-    :param python: The Python to make it with, or ``None``.
+    :param pythons: Which Python to make it with.
     :param quiet: Whether to keep the output off the screen.
     """
     if not entry.needs_venv:
@@ -235,7 +300,7 @@ def _environment(
         return path, False
     if path.exists():
         raise StoreError(f"{path} is in the way: delete it first")
-    maker = install.base_python(python)
+    maker = pythons.choose(entry)[0]
     if isinstance(maker, str):
         raise StoreError(maker)
     if problem := install.make_venv(path, with_pip=True, python=maker, quiet=quiet):
@@ -354,7 +419,8 @@ def install_entry(
         screen, and keep them from reading the keyboard, as when the desktop
         has the screen.
     """
-    if problem := PythonCheck(python).problem(entry):
+    pythons = PythonCheck(python)
+    if problem := pythons.problem(entry):
         raise StoreError(f"{entry.name} cannot be installed: {problem}")
     previous = receipts.read_receipt(entry.id)
     manifest = registry.MANIFEST_FOLDER / f"{entry.id}.toml"
@@ -375,7 +441,9 @@ def install_entry(
     done = False
     try:
         files = _fetch(entry, staging, progress)
-        venv, made = _environment(entry, previous=previous, python=python, quiet=quiet)
+        venv, made = _environment(
+            entry, previous=previous, pythons=pythons, quiet=quiet
+        )
         if venv is not None:
             interpreter = registry.venv_python(venv)
             _pip(interpreter, _requirements(entry, files), progress, quiet)
@@ -640,7 +708,8 @@ def get(argv: Sequence[str]) -> int:
         offers, _, _ = _load_many(args.catalogue)
         offer = _one_offer(offers, args.id)
         entry = offer.entry
-        if problem := PythonCheck(args.python).problem(entry):
+        pythons = PythonCheck(args.python)
+        if problem := pythons.problem(entry):
             raise StoreError(f"{entry.name} cannot be installed: {problem}")
         previous = receipts.read_receipt(entry.id)
         if (
@@ -651,7 +720,7 @@ def get(argv: Sequence[str]) -> int:
         ):
             say(f"{entry.name} {entry.version} is installed already.")
             return 0
-        for line in describe(entry, catalogue_name=offer.name):
+        for line in describe(entry, catalogue_name=offer.name) + pythons.note(entry):
             say(line)
         verb = "Update" if previous is not None else "Install"
         if previous is not None and previous.catalogue != offer.url:
