@@ -83,11 +83,6 @@ class Store(Home):
 
     def setUp(self) -> None:
         super().setUp()
-        for name, value in (
-            ("RECEIPT_FOLDER", self.root / "receipts"),
-            ("FILES_FOLDER", self.root / "files"),
-        ):
-            self.patch(receipts, name, value)
         self.patch(catalogue, "CACHE_FOLDER", self.root / "cache")
         self.patch(catalogues, "CATALOGUES_PATH", self.root / "catalogues.toml")
         self.entries: list[CatalogueEntry] = [make_entry()]
