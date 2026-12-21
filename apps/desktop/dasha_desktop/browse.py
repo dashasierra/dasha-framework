@@ -110,7 +110,7 @@ class BrowseDialog(Dialog):  # pylint: disable=too-many-instance-attributes
         self.trouble = ""
         """Why a catalogue could not be fetched, if one could not."""
         self.pythons = appstore.PythonCheck()
-        """Whether each application's Python is new enough."""
+        """Which Python each application runs on."""
         self.held: dict[str, Receipt] = {}
         """What is installed from a catalogue, by id."""
         self.busy = ""
@@ -314,6 +314,7 @@ class BrowseDialog(Dialog):  # pylint: disable=too-many-instance-attributes
             return
         entry = offer.entry
         lines = appstore.describe(entry, catalogue_name=offer.name)
+        lines += self.pythons.note(entry)
         if entry.description:
             lines += ["", *entry.description.splitlines()]
         if entry.tags:
@@ -361,6 +362,7 @@ class BrowseDialog(Dialog):  # pylint: disable=too-many-instance-attributes
             force = True
         verb = self.act_button.label.replace("&", "")
         lines = appstore.describe(entry, catalogue_name=offer.name)
+        lines += self.pythons.note(entry)
         if verb == "Replace":
             lines.append(f"It replaces {entry.id}, installed from another catalogue.")
         asking = confirm(
