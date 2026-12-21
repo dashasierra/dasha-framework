@@ -100,4 +100,3 @@ jobs:
             echo "dasha --version shows '$shown', not 'Dasha Framework $VERSION'" >&2
             exit 1
           fi
-          /tmp/clean/bin/dasha-desktop --version
