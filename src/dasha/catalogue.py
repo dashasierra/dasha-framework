@@ -107,6 +107,8 @@ class Compatibility:
     """Oldest Dasha Framework version, or ``""``."""
     min_python: str = ""
     """Oldest Python version, or ``""``."""
+    max_python: str = ""
+    """Newest Python version, or ``""``."""
     platforms: tuple[str, ...] = PLATFORMS
     """The platforms it runs on."""
 
@@ -155,6 +157,7 @@ class CatalogueEntry:  # pylint: disable=too-many-instance-attributes
             self.source.kind == "pypi"
             or bool(self.run.module)
             or bool(self.requirements)
+            or bool(self.compatibility.max_python)
         )
 
     @property
@@ -191,6 +194,7 @@ _KEYS = frozenset(
         "preview",
         "min_dasha",
         "min_python",
+        "max_python",
         "platforms",
         "requirements",
         "group",
@@ -388,6 +392,9 @@ def _read_compatibility(reader: _Reader) -> Compatibility:
     """
     min_dasha = reader.text("min_dasha", longest=20, pattern=_DOTTED)
     min_python = reader.text("min_python", longest=20, pattern=_DOTTED)
+    max_python = reader.text("max_python", longest=20, pattern=_DOTTED)
+    if min_python and max_python and _newer(_numbers(min_python), max_python):
+        raise CatalogueError('"max_python" is older than "min_python"')
     platforms = reader.data.get("platforms", list(PLATFORMS))
     if (
         not isinstance(platforms, list)
@@ -396,7 +403,12 @@ def _read_compatibility(reader: _Reader) -> Compatibility:
     ):
         raise CatalogueError(f'"platforms" must be some of {", ".join(PLATFORMS)}')
     chosen = tuple(name for name in PLATFORMS if name in platforms)
-    return Compatibility(min_dasha=min_dasha, min_python=min_python, platforms=chosen)
+    return Compatibility(
+        min_dasha=min_dasha,
+        min_python=min_python,
+        max_python=max_python,
+        platforms=chosen,
+    )
 
 
 def parse_entry(data: object, *, strict: bool = False) -> CatalogueEntry:
@@ -598,6 +610,29 @@ def _older(have: tuple[int, ...], need: tuple[int, ...]) -> bool:
     return have + (0,) * (width - len(have)) < need + (0,) * (width - len(need))
 
 
+def _newer(have: tuple[int, ...], limit: str) -> bool:
+    """Whether a version is newer than a limit, as precise as the limit is.
+
+    :param have: The version held.
+    :param limit: The newest allowed: ``3.12`` allows every ``3.12.x``.
+    """
+    newest = _numbers(limit)
+    return _older(newest, have[: len(newest)])
+
+
+def python_problem(needs: Compatibility, version: tuple[int, ...]) -> str | None:
+    """Why a version of Python will not do, or ``None``.
+
+    :param needs: What the application needs.
+    :param version: The Python's version.
+    """
+    if needs.min_python and _older(version, _numbers(needs.min_python)):
+        return f"it needs Python {needs.min_python} or newer"
+    if needs.max_python and _newer(version, needs.max_python):
+        return f"it needs Python {needs.max_python} or older"
+    return None
+
+
 def incompatibility(
     entry: CatalogueEntry,
     *,
@@ -619,9 +654,7 @@ def incompatibility(
     if needs.min_dasha and _DOTTED.fullmatch(dasha_version):
         if _older(_numbers(dasha_version), _numbers(needs.min_dasha)):
             return f"it needs Dasha Framework {needs.min_dasha} or newer"
-    if needs.min_python and _older(python_version, _numbers(needs.min_python)):
-        return f"it needs Python {needs.min_python} or newer"
-    return None
+    return python_problem(needs, python_version)
 
 
 def search(entries: Iterable[CatalogueEntry], query: str) -> list[CatalogueEntry]:
