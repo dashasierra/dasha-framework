@@ -35,6 +35,7 @@ An entry is a table, written as TOML by its author and as a JSON object in the i
 | `tags` | | Up to 8 words to find it by, such as `editor` or `text-tools`. |
 | `preview` | | Up to 2,000 characters: a picture of it in text. |
 | `min_dasha`, `min_python` | | Oldest versions, such as `0.0.2` and `3.12`. `min_python` is the Python the application runs on, which is the one its virtual environment is made with (see [Which Python](#which-python)). |
+| `max_python` | | Newest Python the application runs on, as precise as it is written: `3.12` allows every 3.12 release, `3.12.4` nothing after that one. Not older than `min_python`. It gives the application a virtual environment of its own. Versions of Dasha Framework without this setting ignore it. |
 | `platforms` | | Some of `windows`, `macos` and `linux`. By default all. |
 | `requirements` | | Packages for its virtual environment, each exactly `name==version`. |
 | `group` | | An Applications submenu to list it in. |
@@ -58,10 +59,10 @@ Every source is pinned to one exact version, so that what is installed is what w
 
 `dasha get-app ID` does this, and builds everything aside first, so that a failure at any step leaves nothing behind:
 
-1. The entry is checked against this computer (`platforms`, `min_dasha`, and `min_python` against [the Python it will run on](#which-python)), and the person is told where the code comes from, and asked.
+1. The entry is checked against this computer (`platforms`, `min_dasha`, and `min_python` and `max_python` against [the Python it will run on](#which-python)), and the person is told where the code comes from, and asked.
 2. The files are fetched. A `file` source is downloaded, and refused unless its SHA-256 is the pinned one. A `github` source is the zip that GitHub makes of the pinned commit (`https://github.com/OWNER/NAME/archive/COMMIT.zip`), up to 50 MiB.
 3. A zip file is unpacked only if every member is safe, and is otherwise refused whole: no path that leaves the folder, no absolute paths, no links or other special files, no encrypted members, no names that Windows reserves or that differ only in case, and no more than 2,000 files or 50 MiB. Only the one folder that GitHub puts everything in, and the `subdir` if there is one, are taken.
-4. If it needs a virtual environment (a `pypi` source, a `module`, or any `requirements`), one is made in `~/.dasha/venvs/<id>/` (see [Where things are kept](#where-things-are-kept)), and `pip install` is given the exact `name==version` that the entry names, and for a `module` from GitHub, the unpacked folder.
+4. If it needs a virtual environment (a `pypi` source, a `module`, any `requirements`, or a `max_python`), one is made in `~/.dasha/venvs/<id>/` (see [Where things are kept](#where-things-are-kept)), and `pip install` is given the exact `name==version` that the entry names, and for a `module` from GitHub, the unpacked folder.
 5. The files are moved to `~/.dasha/files/<id>/`, the manifest is written, and the receipt is recorded in `~/.dasha/receipts/<id>.json`.
 
 An update does the same, replacing the files and reusing the virtual environment, so a failed update keeps the old files, manifest and receipt. What the user changed in Config... → Applications → **Edit...** (the `name`, `group`, `single_instance` and `venv` of the manifest) is not undone: the receipt lists the settings that were changed (`"edited"`, left out when there are none), and an update or a reinstall writes those from the manifest as it is, and the rest from the entry. The one exception is `venv`: an entry that needs a virtual environment gets its own, whatever was chosen before, and the setting is then no longer the user's. The Edit dialog does not offer to change an environment that the catalogue made (the receipt says `"venv": true`), as an update installs into it. The manifest itself has no place for this, as older versions of Dasha Framework refuse a manifest with a setting they do not know. (Packages that pip had already changed in the environment stay changed.) A new version is found by comparing the receipt with the entry: a different `version`, or a different `source` (such as a new `commit`), is an update.
@@ -86,15 +87,16 @@ A virtual environment points at the Python that made it (its `pyvenv.cfg`), so r
 
 ## Which Python
 
-A new virtual environment is made with, in order:
+A new virtual environment is made with the Python that `--python PATH` names (`get-app` and `update-apps`), and no other. Without it, the usual Python is:
 
-1. the Python that `--python PATH` names (`get-app` and `update-apps`);
-2. otherwise the Python that is running Dasha, if Dasha was installed with `pip`;
-3. otherwise, for a build of Dasha made with PyInstaller, which has no Python to make one with, the first of `python3`, `python` and `py -3` on `PATH`.
+- the Python that is running Dasha, if Dasha was installed with `pip`;
+- for a build of Dasha made with PyInstaller, which has no Python to make one with, the first of `python3`, `python` and `py -3` on `PATH`.
 
-It must be Python 3.12 or newer, as Dasha Framework is, and is checked first: if there is none, `get-app` says so and suggests `--python`. Dasha Framework never downloads or installs a Python. An update reuses the application's own environment, and so its Python. To move an application to another Python, uninstall it and get it again with `--python`.
+If the usual one is outside the entry's `min_python` and `max_python`, the newest installed Python inside them is used instead, and `get-app` and Browse say which before asking. Installed Pythons are looked for as `python3.12`, `python3.13` and so on, `python3` and `python` on `PATH`, and in what the Windows `py` launcher lists (`py -0p`). Free-threaded builds from that list are left out. So an application with `max_python = "3.12"` installs on a computer whose Dasha runs on 3.14, if Python 3.12 is there too. A Python in some other place is given with `--python`.
 
-An entry's `min_python` is checked against the Python that the application will run on: its virtual environment's, or the one a new environment would be made with, for an application that has one, and the Python that runs Dasha for one that does not (a script with no `requirements`). So `--python` can meet an entry that the Python running Dasha does not. An application that does not meet it is shown as Unusable in Browse (with the reason), listed with the reason by `search-apps`, refused by `get-app`, and not updated by `update-apps`, with nothing created. Browse always uses the default Python: to use another, use `get-app --python`.
+It must be Python 3.12 or newer, as Dasha Framework is. Dasha Framework never downloads or installs a Python. An update reuses the application's own environment, and so its Python: if a new version of the entry no longer allows that one, the application is not updated. To move an application to another Python, uninstall it and get it again.
+
+An entry's `min_python` and `max_python` are checked against the Python that the application will run on: its virtual environment's, or the one a new environment would be made with, for an application that has one, and the Python that runs Dasha for one that does not (a script with no `requirements` and no `max_python`). An application for which there is no suitable Python is shown as Unusable in Browse (with the reason), listed with the reason by `search-apps`, refused by `get-app`, and not updated by `update-apps`, with nothing created.
 
 ## Writing an entry
 
