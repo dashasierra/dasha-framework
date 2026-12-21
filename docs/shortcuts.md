@@ -19,8 +19,8 @@ shortcuts in effect. [In your application](#in-your-application) says how.
 
 ## Changing shortcuts in Config...
 
-To change shortcuts without editing a file, open the system menu and choose
-**Config...**, then the **Shortcuts** page. It lists every action with its
+To change shortcuts without editing a file, open Dasha Desktop's system
+menu and choose **Config...**, then the **Shortcuts** page. It lists every action with its
 keys, and says what the highlighted action does.
 
 - **Add key...** (or a double-click on the action) adds a key to the
