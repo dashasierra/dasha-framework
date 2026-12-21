@@ -1,6 +1,7 @@
 """Tests for pseudo-terminals with real programs."""
 
 import os
+import queue
 import shutil
 import signal
 import subprocess
@@ -9,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+from collections.abc import Mapping
 from unittest import mock
 
 import dasha
@@ -303,6 +305,84 @@ class PseudoTerminalTests(unittest.TestCase):
             session.pty.close()  # again: still one timer
             self.assertTrue(session.pty.wait(PATIENCE))
         self.assertEqual(session.pty.exit_code, -9)  # SIGKILL
+
+
+class FakePty(PseudoTerminal):
+    """A pseudo-terminal with no system behind it: output is what is put in."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.output: queue.SimpleQueue[bytes] = queue.SimpleQueue()
+        self.written: list[bytes] = []
+        self.failures = 1  # how many writes fail first
+        self.released = threading.Event()
+
+    def _spawn(
+        self,
+        argv: list[str],
+        cwd: str | None,
+        env: Mapping[str, str] | None,
+        size: tuple[int, int],
+    ) -> None:
+        self.pid = 1
+
+    def _read(self) -> bytes:
+        return self.output.get()
+
+    def _write(self, data: bytes) -> None:
+        if self.failures:
+            self.failures -= 1
+            raise OSError(5, "gone")
+        self.written.append(data)
+
+    def _reap(self) -> int | None:
+        return 0
+
+    def _release(self) -> None:
+        self.released.set()
+
+    def resize(self, columns: int, lines: int) -> None:
+        """Do nothing.
+
+        :param columns: Ignored.
+        :param lines: Ignored.
+        """
+
+    def close(self) -> None:
+        """End the output."""
+        self.output.put(b"")
+
+
+class PseudoTerminalBaseTests(unittest.TestCase):
+    """What every pseudo-terminal does, whatever the system."""
+
+    def test_one_program_only(self) -> None:
+        """A second program cannot be started in the same pseudo-terminal."""
+        pty = FakePty()
+        self.addCleanup(pty.wait, PATIENCE)
+        self.addCleanup(pty.close)
+        pty.start(["program"])
+        with self.assertRaises(RuntimeError):
+            pty.start(["another"])
+
+    def test_failed_write_is_dropped(self) -> None:
+        """Input that cannot be written is lost; the next input still goes."""
+        pty = FakePty()
+        pty.start(["program"])
+        pty.write(b"lost")
+        pty.write(b"kept")
+        deadline = time.monotonic() + PATIENCE
+        while not pty.written and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(pty.written, [b"kept"])
+        pty.close()
+        self.assertTrue(pty.wait(PATIENCE))
+        self.assertTrue(pty.released.wait(PATIENCE))
+        self.assertEqual(pty.exit_code, 0)
+
+    def test_foreground_is_never_busy_by_default(self) -> None:
+        """Without a way to tell, nothing else is running in the foreground."""
+        self.assertFalse(FakePty().foreground_busy())
 
 
 if sys.platform != "win32":
