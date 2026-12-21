@@ -3,6 +3,7 @@
 import argparse
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -190,6 +191,41 @@ def base_python(explicit: str | None = None) -> list[str] | str:
         if done.returncode == 0:
             return command
     return f"no Python {wanted} or newer to make it with: give one with --python"
+
+
+def _launcher_pythons(launcher: str) -> list[str]:
+    """The Pythons that the Windows ``py`` launcher lists.
+
+    :param launcher: The launcher's path.
+    """
+    try:
+        done = subprocess.run(
+            [launcher, "-0p"],
+            check=False,
+            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            errors="replace",
+            timeout=30,
+            env=safe_environment(),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    paths = re.findall(r"([A-Za-z]:\\.*?\.exe)\s*$", done.stdout, re.MULTILINE)
+    # Free-threaded builds (python3.14t.exe) lack many packages.
+    return [path for path in paths if not re.search(r"\d\.\d+t\.exe$", path)]
+
+
+def installed_pythons() -> list[list[str]]:
+    """Commands for the Pythons found on this computer."""
+    newer = range(MINIMUM_PYTHON[1], 30)
+    names = [f"python3.{minor}" for minor in newer] + ["python3", "python"]
+    found = [path for name in names if (path := which(name))]
+    if (launcher := which("py")) is not None:
+        found += _launcher_pythons(launcher)
+    # PATH and the launcher may spell one program differently on Windows.
+    unique = {os.path.normcase(path): path for path in found}
+    return [[path] for path in unique.values()]
 
 
 def python_version(command: list[str]) -> tuple[int, int, int] | None:
