@@ -34,10 +34,9 @@ from dasha.client import (
 )
 from dasha.clipboard import CLIPBOARD
 from dasha.dialog import Dialog, confirm, information, ListPopup, Popup
-from dasha.settings.keys import KeyDialog
 from dasha.widgets import Button, TextBox, Widget
 from dasha.events import MouseEvent
-from dasha.help import DESKTOP_PAGES, HelpDialog
+from dasha.help import HelpDialog
 from dasha.hosting import AppHost, AppServer, _local_path
 from dasha.remote import RemoteWindow, MAX_MENU_ITEMS, decode_frame
 from dasha.manager import PresentationManager
@@ -70,7 +69,14 @@ from dasha.window import Window
 from dasha import hosting, protocol, client, theme
 from dasha.processes import ProcessTree, DESKTOP_PID_VARIABLE
 from tests.hosted_apps import Broken, Hello, Helpful
-from tests.support import hosted, pipe, serving, tests_importable
+from tests.support import (
+    HOSTED_HELP,
+    KeyTaker,
+    hosted,
+    pipe,
+    serving,
+    tests_importable,
+)
 from tests.test_manager import FakeTerminal
 
 WELCOME: Message = {
@@ -450,6 +456,16 @@ class DesktopSideTests(DesktopCase):
         self.assertEqual(canvas.cursor, (4, 5))
         self.assertEqual(canvas.text(2)[2], "╔")
 
+    def test_new_shortcuts_reach_it(self) -> None:
+        """Every action but the desktop's own is sent to it."""
+        shortcuts = Shortcuts({"exit": ["ctrl+k"]})
+        drain(self.app_end)
+        self.manager.set_shortcuts(shortcuts)
+        self.assertEqual(
+            of_type(drain(self.app_end), "shortcuts"),
+            [{"type": "shortcuts", "shortcuts": shortcuts.shared}],
+        )
+
     def test_the_help_key_goes_to_its_window(self) -> None:
         """The help key goes to its window."""
         window = self.open()
@@ -460,9 +476,17 @@ class DesktopSideTests(DesktopCase):
         )
 
     def test_the_help_key_reaches_it_past_the_desktops_own_help(self) -> None:
-        """The system menu's Help must not take the key from its window."""
+        """A Help item that shows the key must not take it from its window."""
         window = self.open()
-        self.manager.use_own_help()
+        self.manager.help_folder = HOSTED_HELP
+        self.manager.help_menu.items.append(
+            MenuItem(
+                "&Contents",
+                self.manager.show_desktop_help,
+                "F1",
+                shows_key_only=True,
+            )
+        )
         self.manager.handle_event("f1")
         self.assertEqual(
             of_type(drain(self.app_end), "key"),
@@ -477,14 +501,14 @@ class DesktopSideTests(DesktopCase):
 
     def test_an_application_with_no_window_is_not_given_the_desktops_help(self) -> None:
         """An application with no window is not given the desktops help."""
-        self.manager.help_folder = DESKTOP_PAGES
+        self.manager.help_folder = HOSTED_HELP
         self.manager.handle_event("f1")
         self.assertEqual(self.manager.windows, ())
 
     def test_the_desktops_dialog_has_the_desktops_help(self) -> None:
         """The desktop's dialog has the desktop's help."""
         self.open()
-        self.manager.help_folder = DESKTOP_PAGES
+        self.manager.help_folder = HOSTED_HELP
         dialog = information("About", "Dasha Framework")
         self.manager.add(dialog)
         dialog.modal = True
@@ -1758,7 +1782,7 @@ class ClientWindowTests(ClientCase):
 
     def test_a_dialog_that_takes_every_key_says_so(self) -> None:
         """A dialog that takes every key says so."""
-        dialog = KeyDialog("help")
+        dialog = KeyTaker()
         send(self.desktop, "key", id=2, key="f6")  # a key the desktop keeps
         self.assertEqual(self.manager.execute(dialog), "ok")
         self.assertEqual(dialog.key, "f6")

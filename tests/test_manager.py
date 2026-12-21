@@ -213,7 +213,7 @@ class MenuTests(unittest.TestCase):
         self.manager._running = True  # pylint: disable=protected-access
         self.manager.handle_event(press(0, 1))
         self.assertTrue(self.manager.menu_bar.is_open)
-        self.manager.handle_event(press(6, 3))
+        self.manager.handle_event(press(5, 3))
         self.assertFalse(self.manager.is_running)
 
     def test_escape_closes_menu_before_quitting(self) -> None:
@@ -451,9 +451,9 @@ class RunTests(unittest.TestCase):
     def test_exit_through_menu_with_mouse(self) -> None:
         """Clicking the burger and then Exit ends the main loop."""
         manager = PresentationManager(windows=make_windows())
-        # The burger, then Exit: row 7 (counting from 1), under Config...,
-        # Prompt and Help.
-        terminal = FakeTerminal(["\x1b[<0;2;1M", "\x1b[<0;4;7M", "\r", "never read"])
+        # The burger, then Exit: row 6 (counting from 1), under Prompt and
+        # Help.
+        terminal = FakeTerminal(["\x1b[<0;2;1M", "\x1b[<0;4;6M", "\r", "never read"])
         manager.run(cast(Terminal, terminal))
         self.assertFalse(manager.is_running)
         self.assertEqual(terminal.inputs, ["never read"])
@@ -788,25 +788,6 @@ class ThemeFileTests(Case):
 
 class DialogTests(Case):
     """Showing dialogs."""
-
-    def test_the_configuration_dialog(self) -> None:
-        """Shown, where dialogs can be."""
-        self.manager.configuration_dialog()
-        self.assertEqual(len(self.manager.shown), 1)
-        PresentationManager().configuration_dialog()
-
-    def test_run_that_is_cancelled(self) -> None:
-        """Nothing is started."""
-        self.manager.answer = lambda dialog: None
-        with mock.patch.object(self.manager, "start") as start:
-            self.manager.run_dialog()
-        start.assert_not_called()
-
-    def test_run_with_no_entry(self) -> None:
-        """Nothing is started."""
-        with mock.patch.object(self.manager, "start") as start:
-            self.manager.run_dialog()
-        start.assert_not_called()
 
     def test_a_menu_item_with_nothing_to_do(self) -> None:
         """Chosen, and nothing happens."""

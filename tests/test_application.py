@@ -3,21 +3,23 @@
 import os
 import unittest
 from collections.abc import Callable
+from io import StringIO
 from typing import cast
 from unittest import mock
 
-from dasha.application import Application
+from dasha.application import Application, DesktopApplication
 from dasha.canvas import Canvas, Rect
 from dasha.dialog import information
 from dasha.events import Event, MouseEvent
 from dasha.manager import PresentationManager
+from dasha.protocol import ADDRESS_VARIABLE
 from dasha.menu import Menu, MenuItem
 from dasha.shortcuts import Shortcuts
 from dasha.style import Style
 from dasha.terminal import Terminal
 from dasha.theme import BASES, apply_theme, current_theme
 from dasha.window import Window
-from tests.support import without_styles, isolated_home
+from tests.support import StubDesktop, without_styles, isolated_home
 from tests.test_manager import FakeTerminal
 
 ALT_F4 = "\x1b[1;3S"
@@ -449,24 +451,19 @@ class ApplicationsMenuTests(unittest.TestCase):
     """The installed applications menu, popped up from the status bar."""
 
     def test_only_once_registered(self) -> None:
-        """Run... appears once, after Config...; the applications, in order."""
+        """The applications, in order, in a menu of their own."""
         manager = PresentationManager()
-        names = [item.label for item in manager.system_menu.items]
-        self.assertNotIn("&Run...", names)
         manager.register(Hello)
         manager.register({"Lonely one": Lonely, "a daemon": Daemon})
-        items = manager.system_menu.items
-        self.assertEqual(
-            [item.label for item in items[:3]],
-            ["&Config...", "&Run...", "&Prompt"],
-        )
         self.assertEqual(
             [item.label for item in manager.applications_menu.items],
             ["&a daemon", "&Hello", "&Lonely one"],
         )
-        self.assertEqual(len([i for i in items if i.label == "&Run..."]), 1)
         self.assertFalse(
-            any(item.submenu is manager.applications_menu for item in items)
+            any(
+                item.submenu is manager.applications_menu
+                for item in manager.system_menu.items
+            )
         )
 
     def test_choosing_launches(self) -> None:
@@ -754,6 +751,169 @@ class RunTests(unittest.TestCase):
             self.assertEqual(Bare().run(), 0)
         ran.assert_called_once()
         say.assert_not_called()
+
+
+class ColourOptionTests(unittest.TestCase):
+    """``--no-color`` for an application run directly."""
+
+    def setUp(self) -> None:
+        home = isolated_home(self)
+        remembered = mock.patch.object(
+            PresentationManager, "settings_path", home / "settings.toml"
+        )
+        remembered.start()
+        self.addCleanup(remembered.stop)
+
+    def started_with(
+        self, *arguments: str, application: type[Application] = Application
+    ) -> tuple[bool, list[str]]:
+        """Whether it starts in Monochrome, and the arguments it is left.
+
+        :param arguments: The command line, after the script.
+        :param application: What is run.
+        """
+        seen: list[Style] = []
+
+        class Looking(application):  # type: ignore[valid-type, misc]
+            """Notes the theme as it starts."""
+
+            def start(self) -> None:
+                seen.append(Window.frame_style)
+
+        apply_theme(BASES["default"])
+        with (
+            mock.patch("sys.argv", ["app.py", *arguments]),
+            mock.patch("dasha.terminal.Terminal") as real,
+            mock.patch.object(PresentationManager, "run"),
+        ):
+            real.return_value.size.return_value = (80, 24)
+            self.assertEqual(Looking().run(), 0)
+            left = Looking.arguments()
+        return seen[0] == BASES["monochrome"]["window.frame"], left
+
+    def test_without_it(self) -> None:
+        """In colour, with every argument."""
+        self.assertEqual(self.started_with("a.txt"), (False, ["a.txt"]))
+
+    def test_either_name_anywhere(self) -> None:
+        """Monochrome, and the application does not see it."""
+        for option in ("--no-color", "--monochrome"):
+            with self.subTest(option=option):
+                self.assertEqual(
+                    self.started_with("a.txt", option, "b.txt"),
+                    (True, ["a.txt", "b.txt"]),
+                )
+
+    def test_not_after_two_hyphens(self) -> None:
+        """What follows ``--`` is the application's."""
+        self.assertEqual(
+            self.started_with("--", "--no-color"), (False, ["--", "--no-color"])
+        )
+
+    def test_leading_options_only(self) -> None:
+        """For arguments that are another program's command line."""
+
+        class Runner(Application):
+            """Takes a command to run."""
+
+            leading_options_only = True
+
+        self.assertEqual(
+            self.started_with("git", "--no-color", application=Runner),
+            (False, ["git", "--no-color"]),
+        )
+        self.assertEqual(
+            self.started_with("--no-color", "git", "--no-color", application=Runner),
+            (True, ["git", "--no-color"]),
+        )
+        self.assertEqual(
+            self.started_with("--no-color", application=Runner), (True, [])
+        )
+
+    def test_not_on_a_given_terminal(self) -> None:
+        """The command line is the caller's own then."""
+        seen: list[Style] = []
+
+        class Looking(Application):
+            """Notes the theme as it starts."""
+
+            def start(self) -> None:
+                seen.append(Window.frame_style)
+
+        apply_theme(BASES["default"])
+        terminal = FakeTerminal(["\x11", "\r"], sizes=[(80, 24)])
+        with mock.patch("sys.argv", ["app.py", "--no-color"]):
+            Looking().run(cast(Terminal, terminal))
+        self.assertEqual(seen, [BASES["default"]["window.frame"]])
+
+
+class DesktopApplicationTests(unittest.TestCase):
+    """An application that is the desktop."""
+
+    def setUp(self) -> None:
+        home = isolated_home(self)
+        remembered = mock.patch.object(
+            PresentationManager, "settings_path", home / "settings.toml"
+        )
+        remembered.start()
+        self.addCleanup(remembered.stop)
+
+    def test_it_must_say_what_it_runs_on(self) -> None:
+        """A manager of its own; nothing starts with it unless it says."""
+        with self.assertRaises(NotImplementedError):
+            DesktopApplication.presentation_manager()
+        self.assertEqual(list(DesktopApplication.autostart()), [])
+
+    def test_not_inside_a_desktop(self) -> None:
+        """Refused where it would be hosted."""
+        with (
+            mock.patch.dict(os.environ, {ADDRESS_VARIABLE: "somewhere"}),
+            mock.patch("sys.stderr", new_callable=StringIO) as err,
+        ):
+            self.assertEqual(StubDesktop().run(), 1)
+        self.assertIn("cannot run inside a desktop", err.getvalue())
+
+    def test_run_is_the_command_line(self) -> None:
+        """With its options, and itself as the desktop."""
+        with (
+            mock.patch("sys.argv", ["desk.py", "-m"]),
+            mock.patch("dasha.__main__.main", return_value=3) as main,
+        ):
+            self.assertEqual(StubDesktop().run(), 3)
+        main.assert_called_once_with(["desktop", "-m"], desktop=StubDesktop)
+
+    def test_on_a_given_terminal(self) -> None:
+        """Its manager runs there."""
+        terminal = FakeTerminal(["\x11", "\r"])
+        self.assertEqual(StubDesktop().run(cast(Terminal, terminal)), 0)
+        self.assertEqual(terminal.inputs, [])
+
+    def test_with_given_keys(self) -> None:
+        """On the real terminal, with those."""
+        terminal = FakeTerminal(["\x11", "\r"])
+        with mock.patch("dasha.terminal.Terminal") as real:
+            real.return_value.__enter__.return_value = terminal
+            self.assertEqual(StubDesktop().run(shortcuts=Shortcuts()), 0)
+        self.assertEqual(terminal.inputs, [])
+
+    def test_no_colour_with_given_keys(self) -> None:
+        """``NO_COLOR`` and ``--no-color`` count there too."""
+        for argv, environment in (
+            (["desk.py", "--no-color"], {}),
+            (["desk.py"], {"NO_COLOR": "1"}),
+        ):
+            with self.subTest(argv=argv, environment=environment):
+                apply_theme(BASES["default"])
+                with (
+                    mock.patch("sys.argv", argv),
+                    mock.patch.dict(os.environ, environment),
+                    mock.patch("dasha.terminal.Terminal"),
+                    mock.patch.object(PresentationManager, "run"),
+                ):
+                    StubDesktop().run(shortcuts=Shortcuts())
+                self.assertEqual(
+                    Window.frame_style, BASES["monochrome"]["window.frame"]
+                )
 
 
 if __name__ == "__main__":

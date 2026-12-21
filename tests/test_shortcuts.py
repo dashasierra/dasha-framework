@@ -23,7 +23,7 @@ from dasha.shortcuts import (
     pretty_key,
 )
 from dasha.window import Window
-from tests.support import isolated_home
+from tests.support import isolated_home, desktop_output
 
 
 class KeyNameTests(unittest.TestCase):
@@ -79,6 +79,15 @@ class ShortcutsTests(unittest.TestCase):
         self.assertEqual(shortcuts.hint("applications_menu"), "Ctrl+~")
         self.assertEqual(shortcuts.hint("running_applications"), "Alt+~")
 
+    def test_every_binding_and_those_changed(self) -> None:
+        """``bindings`` is a copy of them all; ``overrides`` what differs."""
+        shortcuts = Shortcuts({"exit": ["ctrl+x"]})
+        bindings = shortcuts.bindings
+        self.assertEqual(bindings, {**DEFAULTS, "exit": ("ctrl+x",)})
+        self.assertEqual(shortcuts.overrides, {"exit": ["ctrl+x"]})
+        bindings["exit"] = ()
+        self.assertEqual(shortcuts.keys("exit"), ("ctrl+x",))
+
     def test_shared_with_applications(self) -> None:
         """Applications get every action but the desktop's own."""
         shared = Shortcuts().shared
@@ -121,7 +130,7 @@ class ShortcutsTests(unittest.TestCase):
         """Unbinding both exit and the menu key is refused."""
         with self.assertRaises(ShortcutsError) as context:
             Shortcuts({"exit": [], "open_menu": []})
-        self.assertIn("no way to leave Dasha Desktop", str(context.exception))
+        self.assertIn("no way to quit", str(context.exception))
         with self.assertRaises(ShortcutsError) as context:
             Shortcuts({"menu_close": [], "open_menu": []})
         self.assertIn("no way to close a menu", str(context.exception))
@@ -265,7 +274,7 @@ class CommandLineTests(unittest.TestCase):
         """A broken file stops Dasha Framework with every problem listed."""
         self.path.parent.mkdir()
         self.path.write_text('{"exit": ["nope"], "bogus": []}', encoding="utf-8")
-        code, _, err = self.run_main("desktop", "--shortcuts", str(self.path))
+        code, _, err = desktop_output("--shortcuts", str(self.path))
         self.assertEqual(code, 1)
         self.assertIn('"nope" is not a key name', err)
         self.assertIn('unknown action "bogus"', err)
@@ -273,7 +282,7 @@ class CommandLineTests(unittest.TestCase):
 
     def test_explicit_missing_file(self) -> None:
         """Naming a file that does not exist is an error."""
-        code, _, err = self.run_main("desktop", "--shortcuts", str(self.path))
+        code, _, err = desktop_output("--shortcuts", str(self.path))
         self.assertEqual(code, 1)
         self.assertIn("does not exist", err)
 

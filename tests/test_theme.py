@@ -28,7 +28,6 @@ from dasha.menu import Menu, MenuBar, MenuItem
 from dasha.protocol import ProtocolError
 from dasha.registry import read_theme_setting, save_theme_setting
 from dasha.remote import RemoteWindow
-from dasha.settings import ConfigurationDialog
 from dasha.statusbar import StatusBar
 from dasha.style import (
     BLUE,
@@ -70,7 +69,7 @@ from dasha.widgets import (
 from dasha.window import Window
 
 from tests.hosted_apps import Hello
-from tests.support import hosted, pipe
+from tests.support import hosted, pipe, desktop_output
 from tests.test_dialog import state
 from tests.test_hosting import WELCOME, drain, of_type
 
@@ -549,7 +548,7 @@ class CommandLineTests(ThemeIsolation):
     def test_bad_colours_file_stops_before_starting(self) -> None:
         """A broken colours file is reported, with how to recover."""
         self.path.write_text('{"colours": {"nope": {}}}', encoding="utf-8")
-        code, _, err = self.run_main("desktop", "--colours", str(self.path))
+        code, _, err = desktop_output("--colours", str(self.path))
         self.assertEqual(code, 1)
         self.assertIn('unknown role "nope"', err)
         self.assertIn("move it aside", err)
@@ -557,7 +556,7 @@ class CommandLineTests(ThemeIsolation):
     def test_a_base_that_is_not_text_stops_before_starting(self) -> None:
         """Reported as a problem with the file, not with a traceback."""
         self.path.write_text('{"base": ["dark"]}', encoding="utf-8")
-        code, _, err = self.run_main("desktop", "--colours", str(self.path))
+        code, _, err = desktop_output("--colours", str(self.path))
         self.assertEqual(code, 1)
         self.assertIn('"base" must be one of', err)
         self.assertNotIn("Traceback", err)
@@ -989,18 +988,6 @@ class NoColourTests(Folder):
         with mock.patch.dict(os.environ, {"NO_COLOR": ""}):
             host.handle({"type": "theme", "name": "dark"})  # as it would
         self.assertEqual(self.manager.theme_name, "dark")
-
-    def test_configuration_theme_page_cannot_be_chosen(self) -> None:
-        """Config... opens on Shortcuts, with Theme greyed out."""
-        dialog = ConfigurationDialog(self.manager)
-        tabs = dialog.tabs
-        self.assertFalse(tabs.is_enabled(0))
-        self.assertEqual(tabs.selected, 1)
-        tabs.select(0)
-        tabs.activate_mnemonic("t")
-        self.assertEqual(tabs.selected, 1)
-        with mock.patch.dict(os.environ, {"NO_COLOR": ""}):
-            self.assertTrue(ConfigurationDialog(self.manager).tabs.is_enabled(0))
 
     def test_monochrome_alone_holds_nothing(self) -> None:
         """Monochrome alone holds nothing."""

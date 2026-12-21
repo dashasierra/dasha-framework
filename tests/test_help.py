@@ -18,7 +18,6 @@ from dasha.clipboard import CLIPBOARD
 from dasha.dialog import Dialog, ListPopup, information, Popup
 from dasha.events import MouseEvent
 from dasha.help import (
-    DESKTOP_PAGES,
     INDEX,
     HelpBook,
     HelpDialog,
@@ -31,12 +30,10 @@ from dasha.help import (
     resolve_link,
     open_help,
 )
-from dasha.__main__ import _desktop
 from dasha.manager import PresentationManager
 from dasha.menu import MenuItem
 from dasha.markdown import lay_out, parse
 from dasha.protocol import send
-from dasha.settings import ConfigurationDialog
 from dasha.shortcuts import DEFAULTS, DESCRIPTIONS, Shortcuts
 from dasha.style import CYAN, Style
 from dasha.terminal import Terminal
@@ -50,7 +47,7 @@ from dasha.theme import (
 from dasha.widgets import Button, GroupBox, Tabs, TextBox, Widget
 from dasha.window import Window
 from dasha import help as help_module
-from tests.support import isolated_home, pipe
+from tests.support import HOSTED_HELP, pipe
 from tests.test_application import Scripted
 from tests.test_hosting import WELCOME
 from tests.test_manager import FakeTerminal
@@ -1198,7 +1195,7 @@ class DesktopHelpTests(PagesCase):
         self.manager.handle_event("f1")
         window = self.windows()[0]
         self.assertEqual(window.view.topic, "index")
-        self.assertEqual(window.title, "Dasha Desktop Help")
+        self.assertEqual(window.title, "Dasha Framework Help")
         self.assertIsNone(window.application)
         self.manager.handle_event("f1")
         self.assertEqual(len(self.windows()), 1)
@@ -1249,122 +1246,7 @@ class DesktopHelpTests(PagesCase):
         self.assertEqual(type(seen[1]), HelpDialog)
         assert isinstance(seen[1], HelpDialog)
         self.assertEqual(seen[1].view.topic, "one")
-        self.assertEqual(seen[1].title, "Dasha Desktop Help")
-
-    def test_a_system_menu_item(self) -> None:
-        """A system menu item."""
-        manager = PresentationManager()
-        manager.use_own_help()
-        self.assertEqual(manager.help_folder, DESKTOP_PAGES)
-        self.assertEqual(help_labels(manager), ["&About", "&Contents"])
-        item = next(i for i in help_items(manager) if i.label == "&Contents")
-        assert item.action is not None
-        item.action()
-        window = manager.windows[-1]
-        assert isinstance(window, HelpWindow)
-        self.assertEqual(window.view.topic, "index")
-
-    def test_the_system_menu_does_not_take_the_key_from_applications(self) -> None:
-        """The system menu does not take the help key."""
-        manager = PresentationManager()
-        manager.use_own_help()
-        item = next(i for i in help_items(manager) if i.label == "&Contents")
-        self.assertEqual(item.shortcut, "F1")  # shown, not handled by the menu
-        application = manager.launch(_Helpful(self.folder))
-        manager.handle_event("f1")
-        window = manager.windows[-1]
-        assert isinstance(window, HelpWindow)
-        self.assertIs(window.application, application)
-        self.assertEqual(window.view.topic, "user_name")
-
-    def test_the_shown_key_follows_the_shortcuts(self) -> None:
-        """Contents shows the help key, whichever it is."""
-        manager = PresentationManager()
-        manager.use_own_help()
-        manager.set_shortcuts(Shortcuts({"help": ["ctrl+h"]}))
-        item = next(i for i in help_items(manager) if i.label == "&Contents")
-        self.assertEqual(item.shortcut, "Ctrl+H")
-
-    def test_the_system_menu_item_on_an_application_with_no_help(self) -> None:
-        """F1 does nothing there, though the desktop has help of its own."""
-        manager = PresentationManager()
-        manager.use_own_help()
-        manager.launch(_Silent)
-        manager.handle_event("f1")
-        self.assertFalse(any(isinstance(w, HelpWindow) for w in manager.windows))
-
-    def test_the_real_desktop_has_it_and_one_application_alone_does_not(self) -> None:
-        """The real desktop has it and one application alone does not."""
-        isolated_home(self)
-        desktop = _desktop(None, [], processes=False)
-        self.assertEqual(desktop.help_folder, DESKTOP_PAGES)
-        alone = _desktop(None, [], processes=False, alone=True)
-        self.assertIsNone(alone.help_folder)
-
-    def test_configuration_has_topics(self) -> None:
-        """Configuration has topics."""
-        isolated_home(self)
-        dialog = ConfigurationDialog(PresentationManager())
-        self.assertEqual(help_topic_of(dialog), "configuration#theme")
-        dialog.tabs.select(2)
-        self.assertEqual(help_topic_of(dialog), "configuration#behaviour")
-
-
-class ShippedPagesTests(unittest.TestCase):
-    """The pages that come with Dasha Framework."""
-
-    def setUp(self) -> None:
-        self.book = HelpBook(DESKTOP_PAGES)
-
-    def test_every_page_is_there(self) -> None:
-        """Every page is there."""
-        self.assertEqual(
-            self.book.topics(),
-            [
-                "applications",
-                "configuration",
-                "index",
-                "keyboard",
-                "menus",
-                "running",
-                "windows",
-            ],
-        )
-
-    def test_every_link_goes_somewhere(self) -> None:
-        """Every link goes somewhere."""
-        for topic in self.book.topics():
-            document = lay_out(parse(self.book.page(topic)), 60)
-            for link in document.links:
-                with self.subTest(topic=topic, target=link.target):
-                    name, anchor = resolve_link(topic, link.target)
-                    text = self.book.read(name)
-                    assert text is not None
-                    if anchor:
-                        self.assertIn(anchor, lay_out(parse(text), 60).anchors)
-
-    def test_the_topics_that_dialogs_name_are_there(self) -> None:
-        """The topics that dialogs name are there."""
-        anchors = lay_out(parse(self.book.page("configuration")), 60).anchors
-        for slug in ("theme", "shortcuts", "behaviour", "applications"):
-            self.assertIn(slug, anchors)
-        self.assertIsNotNone(self.book.read("running"))
-
-    def test_they_are_packaged(self) -> None:
-        """They are packaged."""
-        pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
-        self.assertIn('"helppages/*.md"', pyproject.read_text(encoding="utf-8"))
-        spec = pyproject.with_name("dasha.spec").read_text(encoding="utf-8")
-        self.assertIn('"dasha/helppages"', spec)
-
-    def test_they_use_code_page_437(self) -> None:
-        """They use code page 437."""
-        for topic in self.book.topics():
-            text = self.book.read(topic) or ""
-            with self.subTest(topic=topic):
-                self.assertEqual(
-                    {char for char in text if not _on_code_page_437(char)}, set()
-                )
+        self.assertEqual(seen[1].title, "Dasha Framework Help")
 
 
 def _on_code_page_437(char: str) -> bool:
@@ -1397,7 +1279,7 @@ class ShortcutTests(unittest.TestCase):
     def test_help_can_be_turned_off(self) -> None:
         """Help can be turned off."""
         manager = PresentationManager(shortcuts=Shortcuts({"help": []}))
-        manager.help_folder = DESKTOP_PAGES
+        manager.help_folder = HOSTED_HELP
         manager.handle_event("f1")
         self.assertEqual(manager.windows, ())
 

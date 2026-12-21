@@ -320,18 +320,18 @@ class MenuShadowLayeringTests(unittest.TestCase):
         """On a short screen the shadow stops at the status bar."""
         window = Window("W", Rect(1, 0, 5, 40))
         manager = PresentationManager(windows=[window])
-        manager.handle_resize(40, 9)
-        # The system menu (Config..., Prompt, Help, -, Shutdown):
-        # rows 1-7.
+        manager.handle_resize(40, 8)
+        # The system menu (Prompt, Help, -, Shutdown):
+        # rows 1-6.
         manager.handle_event("f10")
         rect = manager.menu_bar.dropdown_rect(40)
         assert rect is not None
-        canvas = Canvas(40, 9)
+        canvas = Canvas(40, 8)
         manager.compose(canvas)
         # The right-hand strip darkens the window's body...
         self.assertEqual(canvas.cell(2, rect.right)[1], SHADOW)
         # ...but the bottom strip would be on the status bar row: untouched.
-        status_row = 8
+        status_row = 7
         self.assertEqual(rect.bottom, status_row)
         for column in range(40):
             self.assertEqual(
@@ -868,7 +868,6 @@ class ManagerStateTests(unittest.TestCase):
             [
                 "&1 Files",
                 "-",
-                "&Config...",
                 "&Prompt",
                 "&Help",
                 "-",
@@ -883,7 +882,6 @@ class ManagerStateTests(unittest.TestCase):
                 "&1 Files",
                 "&2 Notes",
                 "-",
-                "&Config...",
                 "&Prompt",
                 "&Help",
                 "-",
@@ -903,7 +901,6 @@ class ManagerStateTests(unittest.TestCase):
         self.assertEqual(
             self.system_labels(),
             [
-                "&Config...",
                 "&Prompt",
                 "&Help",
                 "-",
@@ -936,7 +933,6 @@ class ManagerStateTests(unittest.TestCase):
         self.assertEqual(
             self.system_labels(),
             [
-                "&Config...",
                 "&Prompt",
                 "&Help",
                 "-",
@@ -955,7 +951,6 @@ class ManagerStateTests(unittest.TestCase):
                 "&1 Files",
                 "-",
                 "&Help",
-                "&Config...",
                 "&Prompt",
                 "&Help",
                 "-",
@@ -967,7 +962,6 @@ class ManagerStateTests(unittest.TestCase):
             self.system_labels(),
             [
                 "&Help",
-                "&Config...",
                 "&Prompt",
                 "&Help",
                 "-",

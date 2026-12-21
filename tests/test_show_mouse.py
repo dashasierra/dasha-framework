@@ -12,9 +12,8 @@ from dasha.registry import (
     read_show_mouse_setting,
     save_show_mouse_setting,
 )
-from dasha.settings import KeyDialog
 from dasha.shortcuts import DEFAULTS
-from tests.support import isolated_home, started_desktop
+from tests.support import KeyTaker, StubDesktop, isolated_home, started_desktop
 
 
 def moved(row: int, column: int) -> MouseEvent:
@@ -82,7 +81,7 @@ class ShownTests(unittest.TestCase):
         self.assertTrue(self.manager.show_mouse)
         at = self.manager._mouse_at  # pylint: disable=protected-access
         self.assertEqual(at, (3, 4))
-        asking = KeyDialog("exit")
+        asking = KeyTaker()
         self.manager.handle_modal_event(asking, "alt+`")
         self.assertTrue(self.manager.show_mouse)
         self.assertEqual(asking.key, "alt+`")
@@ -136,9 +135,11 @@ class SettingTests(unittest.TestCase):
     def test_the_desktop_remembers(self) -> None:
         """The desktop the command line makes remembers the key's choice."""
         # pylint: disable=import-outside-toplevel
-        from dasha.__main__ import _desktop
+        from dasha.__main__ import _prepare_manager
 
-        manager = _desktop(None, [], processes=False, entries={})
+        manager = _prepare_manager(
+            None, [], processes=False, entries={}, desktop=StubDesktop
+        )
         manager.settings_path = self.path
         self.assertFalse(manager.show_mouse)
         manager.handle_event("alt+`")

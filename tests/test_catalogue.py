@@ -172,10 +172,9 @@ class EntryTests(unittest.TestCase):
         self.assert_refused(entry(platforms="linux"), "platforms")
 
     def test_ids(self) -> None:
-        """An id must be a plain slug, and not the desktop's."""
+        """An id must be a plain slug."""
         for bad in ("Notepad", "note pad", "-a", "a-", "a--b", "../x", "x" * 41, ""):
             self.assert_refused(entry(id=bad), "id")
-        self.assert_refused(entry(id="desktop"), "desktop")
 
     def test_lengths(self) -> None:
         """Texts have their limits."""
