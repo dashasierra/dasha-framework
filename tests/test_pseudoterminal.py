@@ -356,7 +356,11 @@ if sys.platform != "win32":
         def test_resize_while_ending(self) -> None:
             """A resize that fails because the terminal is going is ignored."""
             pty = self.new()
-            pty._fd = self.BAD_FD  # pylint: disable=protected-access
+            reader, writer = os.pipe()
+            self.addCleanup(os.close, reader)
+            self.addCleanup(os.close, writer)
+            pty._fd = reader  # pylint: disable=protected-access
+            pty.resize(columns=80, lines=24)  # not a terminal: termios.error
             with mock.patch("termios.tcsetwinsize", side_effect=OSError(5, "gone")):
                 pty.resize(columns=80, lines=24)
 
