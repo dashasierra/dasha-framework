@@ -17,7 +17,7 @@ from multiprocessing.connection import Connection
 from typing import TYPE_CHECKING, cast
 from unittest import mock
 
-from dasha import logs, registry
+from dasha import logs, receipts, registry
 from dasha.application import DesktopApplication
 from dasha.canvas import Canvas
 from dasha.dialog import Dialog
@@ -119,6 +119,8 @@ def isolated_home(case: unittest.TestCase) -> Path:
     for patch in (
         mock.patch.object(registry, "SETTINGS_PATH", home / "settings.toml"),
         mock.patch.object(registry, "MANIFEST_FOLDER", home / "apps"),
+        mock.patch.object(receipts, "RECEIPT_FOLDER", home / "receipts"),
+        mock.patch.object(receipts, "FILES_FOLDER", home / "files"),
         mock.patch.object(theme, "DEFAULT_PATH", home / "colours.json"),
         mock.patch.object(theme, "THEMES_FOLDER", home / "themes"),
         mock.patch.object(dasha.__main__, "DEFAULT_PATH", home / "shortcuts.json"),
@@ -299,7 +301,7 @@ if __name__ == "__main__":
 
 
 class Home(unittest.TestCase):
-    """A test with its own ~/.dasha: apps, venvs, lend and settings."""
+    """A test with its own ~/.dasha: apps, receipts, files, venvs and settings."""
 
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
@@ -311,6 +313,13 @@ class Home(unittest.TestCase):
             ("SETTINGS_PATH", self.root / "settings.toml"),
         ):
             patcher = mock.patch.object(registry, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        for name, value in (
+            ("RECEIPT_FOLDER", self.root / "receipts"),
+            ("FILES_FOLDER", self.root / "files"),
+        ):
+            patcher = mock.patch.object(receipts, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
         self.script = self.write("scripts/script.py", SCRIPT)
