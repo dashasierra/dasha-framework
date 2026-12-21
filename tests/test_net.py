@@ -596,6 +596,18 @@ class CachedFetchTests(unittest.TestCase):
 class DownloadGapTests(unittest.TestCase):
     """Downloads that cannot be saved."""
 
+    def test_a_folder_that_has_no_room_for_the_part_file(self) -> None:
+        """Said, with the temporary name never made."""
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch(
+                "tempfile.mkstemp", side_effect=OSError(28, "No space left")
+            ):
+                with self.assertRaisesRegex(net.NetError, "cannot save"):
+                    net.download(
+                        "https://example.com/x", Path(folder, "out"), sha256=None
+                    )
+            self.assertEqual(os.listdir(folder), [])
+
     def test_a_folder_that_cannot_be_made(self) -> None:
         """Said, with nothing to tidy up."""
         with tempfile.TemporaryDirectory() as folder:
