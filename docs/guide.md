@@ -104,7 +104,9 @@ called each time the menu is shown or the item is chosen.)
   running.
 
 - **Standalone.** `Hello().run()` runs the application on a desktop of its
-  own, which closes when the application ends. Nothing else is needed, so a
+  own, which closes when the application ends. It takes `--no-color` and
+  `--monochrome` from the command line, and `Hello.arguments()` gives the
+  other arguments (see [Monochrome mode](colours.md#monochrome-mode)). Nothing else is needed, so a
   developer can write an application with nothing but `import dasha`.
   That desktop belongs to the application alone, so it has no system menu
   (`≡`), which exists for Dasha Framework to manage applications
@@ -122,8 +124,8 @@ called each time the menu is shown or the item is chosen.)
   `manager.register(applications=Hello)` (or a dict mapping names to classes)
   lists it in the Applications menu (`manager.applications_menu`), which
   pops up when the user clicks the name at the left of the status bar or
-  presses Ctrl+~ (`manager.show_applications_menu()`). Run... appears in
-  the system menu once something has been registered. `manager.applications` lists the running
+  presses Ctrl+~ (`manager.show_applications_menu()`).
+  `manager.applications` lists the running
   applications, and `manager.application_of(window)` (or
   `window.application`) returns the application a window belongs to.
 - **Its windows.** `open(window)` shows a window and records it in
@@ -155,8 +157,9 @@ each answer, as Notepad's "Save the changes?" does with Save, Don't save and
 Cancel.
 
 **No applications come with Dasha Framework.** The package contains only the
-framework and the desktop. `dasha desktop` starts an empty desktop that offers
-the installed applications (see
+framework: Dasha Desktop is an application too, installed separately (see
+[Desktops](#desktops-dashaapplication)). `dasha desktop` starts it, as an
+empty desktop that offers the installed applications (see
 [Installing applications](#installing-applications-dasharegistry-dashainstall)),
 and when there are none, its Applications menu shows "(None installed)",
 greyed out. Three example applications, kept in the
@@ -270,13 +273,13 @@ dasha uninstall-app notepad
   `get-app` and `update-apps` use all of them, and `--catalogue NAME` (or an
   address) only one. An id that is in more than one needs `--catalogue` to say
   which. See [the catalogue](catalogue.md#more-catalogues).
-- **Config... → Applications → Browse...** does the same in the desktop: see [the catalogue](catalogue.md#browsing-from-the-desktop).
+- **Config... → Applications → Browse...** does the same in Dasha Desktop: see [the catalogue](catalogue.md#browsing-from-the-desktop).
 
 **Starting them.** `dasha` needs to be told what to run, and with nothing
 shows its usage and an error (exit code 2), as for any mistake in its
 arguments; the key test and `--init-...` need nothing. `dasha desktop`
-starts the desktop together with any applications listed in
-`~/.dasha/settings.toml`:
+starts the desktop, once one is installed, and Dasha Desktop starts with it
+any applications listed in `~/.dasha/settings.toml`:
 
 ```toml
 autostart = ["notepad", "textstats"]
@@ -290,11 +293,10 @@ name that more than one application has is refused, listing their ids,
 and nothing starts. The ids in `autostart` are ids only.
 
 `dasha desktop ID ...` starts the applications named on the desktop too,
-after those (one that is in both starts once), and so does `dasha-desktop ID
-...`, which is `dasha desktop` under a name of its own (in a PyInstaller
-build, a copy of the program named `dasha-desktop`). No application can have
-the id `desktop`: `install-app` and Config... refuse it
-(`registry.DESKTOP_ID`).
+after those (one that is in both starts once). The id `desktop`
+(`registry.DESKTOP_ID`) is the desktop's own: the application installed
+with it is what `dasha desktop` runs, and it is not offered in the
+Applications menu.
 
 `dasha ID ...` runs only the applications named, by id or name, just as an
 application's script runs it on its own (`Application.run`): there is no
@@ -307,7 +309,7 @@ on the terminal once the screen has been given back.
 The Applications menu lists the installed applications and their groups
 together, in alphabetical order; a `group` is a submenu named after it,
 listing its applications in alphabetical order too. **Run...** in
-the system menu starts a script or a `module:Class` once, without
+Dasha Desktop's system menu starts a script or a `module:Class` once, without
 installing it. Usually, naming the script (by typing it, or with
 Browse...) is all it takes:
 
@@ -346,7 +348,7 @@ fit.
 
 ### Applications in processes of their own
 
-On the Dasha Desktop (`dasha desktop`), every application runs in **its own
+On Dasha Desktop (`dasha desktop`), every application runs in **its own
 process**, so an application that crashes, hangs or needs different
 libraries cannot bring down the others, or the desktop. Your application's
 code is the same either way: `Application.run()` joins the desktop that
@@ -578,7 +580,7 @@ title bar restores it under the pointer without an animation.
 Animations are off unless something turns them on. The desktop
 (`dasha desktop`) turns them on, unless the user last turned them off, and so
 does an application running on its own in a terminal. While Dasha Framework is
-running, the **Behaviour** page of Config... switches
+running, the **Behaviour** page of Dasha Desktop's Config... switches
 them, and the desktop remembers the choice (`set_animations`,
 `remember_animations`) by writing `animations = false` to
 `~/.dasha/settings.toml`.
@@ -1002,7 +1004,7 @@ window.context_menu = Menu(
   the mouse is highlighted as it moves, and a submenu item opens its submenu
   once the mouse has rested on it for `PresentationManager.submenu_delay`
   seconds (400 ms, or `submenu_delay` in `~/.dasha/settings.toml`; the
-  Behaviour page of Config... changes it, and 0 opens it at once). Escape,
+  Behaviour page of Dasha Desktop's Config... changes it, and 0 opens it at once). Escape,
   Left in a submenu, or a click outside closes the menu. The chosen item runs once
   the menu has closed, so it can show dialogs of its own.
 - **Built-in menus.** Text boxes and text areas have a menu of their own
@@ -1336,10 +1338,10 @@ application running on its own (`Application.run`, or `dasha APP`) has
 no system menu. The active application's menus and its Window menu come
 next, so the bar changes as the user moves between applications' windows.
 
-The system menu holds Config... (which shows the Configuration dialog,
-see [Configuration](#configuration-dashasettings)), Run... (to run a script once),
-Prompt, Help (a submenu of About and, on the desktop, Contents) and, after a
-separator, Shutdown. Minimised
+The system menu holds Prompt, Help (a submenu, `manager.help_menu`, of
+About) and, after a separator, Shutdown. Dasha Desktop adds Config... (which
+shows [the Configuration dialog](#the-configuration-dialog)) and Run... (to
+run a script once) above them, and Contents to Help. Minimised
 windows that belong
 to no application are listed above all of these. A menu's `on_open` is called just before the menu opens, to
 bring its items up to date. In an application in its own process, `on_open` is called
@@ -1455,8 +1457,9 @@ whatever has the focus:
 
 At its left, the bar always shows the active application's name followed by
 a divider (`Notepad │ `; a second Notepad is shown as `Notepad (2)`), or
-`Dasha Desktop` on the desktop when no application is active
-(`manager.status_owner`, `no_application`). An application running on its
+the desktop's name when no application is active (`manager.status_owner`,
+`no_application`): `Dasha Desktop` on Dasha Desktop, and `Dasha Framework`
+on a plain `PresentationManager`. An application running on its
 own (`dasha notepad`, or `Application.run`) shows no name and no divider
 until it is active, not even while it loads. When space is short, the
 status text gives way to the name, as it does to the key hints.
@@ -1474,7 +1477,7 @@ an application running on its own has neither.
 have never heard of Dasha Framework. Its exit dialog asks to close the application,
 and what the desktop would otherwise say in its own name (the command
 prompt's "is still running", the dialog after something has gone wrong)
-names the application instead (`program_name`, `Dasha Desktop` on the desktop),
+names the application instead (`program_name`, `Dasha Desktop` on Dasha Desktop),
 and the log that dialog points to is in the system's folder for the
 application's logs, not under `~/.dasha` (see
 [Failing softly](#failing-softly-dasharecovery)).
@@ -1594,11 +1597,12 @@ those with the most matches. Each link goes to the heading above the first
 match. As the results are a page of Markdown, written by `HelpBook` and shown
 like any other, they have their place in the history.
 
-The desktop has help of its own, in the package's `helppages` folder, which
-`PresentationManager.use_own_help` turns on. A `PresentationManager` has none
-by default, nor does the desktop of an application running on its own. It is
-for when no application is active, and for the desktop's own dialogs
-(Config... has a topic for each page). Otherwise, F1 belongs to the active
+A desktop can have help of its own, as Dasha Desktop does: its manager sets
+`help_folder` to a folder of pages, and adds to `help_menu` an item that
+calls `show_desktop_help`. A `PresentationManager` has none by default, nor
+does the desktop of an application running on its own. It is for when no
+application is active, and for the desktop's own dialogs (Dasha Desktop's
+Config... has a topic for each page). Otherwise, F1 belongs to the active
 application, so one with no help has none, whatever the desktop has.
 
 ### Pages (`dasha.markdown`)
@@ -1703,7 +1707,7 @@ reaches Dasha Framework.
 A lone Escape is told apart from the start of a longer key sequence by
 waiting `escape_timeout` (100 ms) for more. Over a slow or jittery
 connection, where an arrow key can be taken for Escape followed by typing,
-users can raise it in Config..., or with `escape_timeout` in
+users can raise it in Dasha Desktop's Config..., or with `escape_timeout` in
 `settings.toml` (in milliseconds).
 
 ### Key releases
@@ -1825,8 +1829,8 @@ and green buttons on a grey desktop). A user's
 likes; each file in `~/.dasha/themes/` adds another theme; and
 `--monochrome`, `--no-color` or `NO_COLOR` selects the monochrome theme.
 
-The theme can be changed while Dasha Framework is running, from Config... in the
-system menu or by an application calling `set_theme`.
+The theme can be changed while Dasha Framework is running, from Dasha Desktop's
+Config... or by an application calling `set_theme`.
 `PresentationManager.set_theme` installs the theme, redraws the screen, and
 sends the theme to each application running in its own process. Widgets read their colours from their class each time
 they are drawn, so they pick up a new theme automatically. A window that
@@ -1962,9 +1966,50 @@ which there is no screen to recover on. `survive_errors` is off by
 default, so that code and tests using a `PresentationManager` fail at once
 on a bug.
 
-## Configuration (`dasha.settings`)
+## Desktops (`dasha.application`)
 
-Config... in the desktop's system menu (the Configuration dialog) lets the user change, from within
+The framework has windows, menus and a `PresentationManager`, but no desktop
+to install: [Dasha Desktop](https://github.com/dashasierra/dasha-framework/tree/HEAD/apps/desktop)
+is an application, installed separately (`dasha get-app desktop`).
+`dasha desktop` runs the application installed with the id `desktop`, which
+must be a subclass of `DesktopApplication` with no virtual environment of its
+own. A desktop runs in dasha's own process, not in one of its own.
+
+```python
+from dasha.application import DesktopApplication
+from dasha.manager import PresentationManager
+from dasha.shortcuts import Shortcuts
+
+
+class MyDesktop(DesktopApplication):
+    name = "My Desktop"
+
+    @classmethod
+    def presentation_manager(
+        cls, shortcuts: Shortcuts | None = None
+    ) -> PresentationManager:
+        return PresentationManager(shortcuts=shortcuts)
+
+
+if __name__ == "__main__":
+    raise SystemExit(MyDesktop().run())
+```
+
+```bash
+dasha install-app my_desktop.py --id desktop
+```
+
+`presentation_manager` makes the manager that the desktop runs on: a subclass
+of `PresentationManager` can add menu items, and change what the desktop calls
+itself (`program_name`, `about_message` and the rest). `autostart` returns the
+ids of the applications to start with it (none, unless it says). `dasha
+desktop` then sets the manager up: the theme and the other settings, the
+installed applications, and those named on the command line. Running the
+script (`python my_desktop.py`) does the same without installing it.
+
+### The Configuration dialog
+
+Config... in Dasha Desktop's system menu (the Configuration dialog) lets the user change, from within
 Dasha Framework, everything that the command line and the settings files
 configure: the theme and every colour, the shortcuts, the desktop's own
 settings (animations, how colours are drawn, showing the mouse, how long
@@ -1981,7 +2026,7 @@ the shortcuts in effect. An application that shows key hints in its menus
 makes them again in `shortcuts_changed()` (see
 [Applications](#applications-dashaapplication)), and a window that keeps its
 own copy of a style updates it in `theme_changed`.
-[How it works](internals.md#configuration-dashasettings) describes the dialog's
+[How it works](internals.md#configuration) describes the dialog's
 pages and how the files are saved.
 
 ## The terminal (`dasha.terminal`)
