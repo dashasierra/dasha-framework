@@ -204,6 +204,13 @@ class BookTests(PagesCase):
         """Search puts titles first."""
         self.assertEqual(self.book.search("One")[0].topic, "one")
 
+    def test_a_page_searched_for_no_words_has_no_context(self) -> None:
+        """With nothing to look for, a page matches, and shows no line of it."""
+        # pylint: disable-next=protected-access
+        result = self.book._searched("one", [])
+        assert result is not None
+        self.assertEqual((result.slug, result.context), ("", ""))
+
     def test_search_of_nothing(self) -> None:
         """Search of nothing."""
         self.assertEqual(self.book.search("  "), [])
