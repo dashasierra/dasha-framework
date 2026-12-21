@@ -116,7 +116,7 @@ class Recovery:
         self,
         folder: Path = logs.LOG_FOLDER,
         *,
-        name: str = "Dasha Desktop",
+        name: str = "Dasha Framework",
         log_name: str = "desktop",
     ) -> None:
         self.folder = folder

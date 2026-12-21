@@ -31,7 +31,7 @@ def run_shell(
     command: list[str] | None = None,
     stream: TextIO | None = None,
     *,
-    name: str = "Dasha Desktop",
+    name: str = "Dasha Framework",
 ) -> int:
     """Run the shell in the foreground; return its exit code.
 

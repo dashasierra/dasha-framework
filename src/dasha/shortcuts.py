@@ -177,7 +177,7 @@ DEFAULTS: dict[str, tuple[str, ...]] = {
 """Built-in shortcuts, by action."""
 
 DESCRIPTIONS: dict[str, str] = {
-    "exit": "Leave Dasha Desktop (when no menu is open)",
+    "exit": "Quit (when no menu is open)",
     "next_window": "Bring the next window to the front",
     "previous_window": "Bring the previous window to the front",
     "maximise_window": "Maximise the active window, or restore it",
@@ -460,7 +460,7 @@ class Shortcuts:
         if not self._bindings["exit"] and not self._bindings["open_menu"]:
             problems.append(
                 '"exit" and "open_menu" cannot both be empty: '
-                "there would be no way to leave Dasha Desktop from the keyboard"
+                "there would be no way to quit from the keyboard"
             )
         if not self._bindings["dialog_cancel"] and not self._bindings["press_button"]:
             problems.append(

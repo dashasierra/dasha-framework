@@ -92,20 +92,7 @@ class AppEntry:
 
 
 DESKTOP_ID = "desktop"
-"""The id no application can have, as ``dasha desktop`` starts the desktop."""
-
-
-def reserved_id_problem(app_id: str) -> str | None:
-    """Why an id is reserved, or ``None``.
-
-    :param app_id: The id.
-    """
-    if app_id == DESKTOP_ID:
-        return (
-            f'"{DESKTOP_ID}" cannot be an application\'s id, as '
-            f"dasha {DESKTOP_ID} starts the desktop"
-        )
-    return None
+"""The id of the desktop, which ``dasha desktop`` runs."""
 
 
 def slug(text: str) -> str:

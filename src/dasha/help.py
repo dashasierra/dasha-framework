@@ -47,12 +47,6 @@ from dasha.window import Window
 if TYPE_CHECKING:
     from dasha.manager import PresentationManager
 
-DESKTOP_PAGES = Path(__file__).parent / "helppages"
-"""Dasha Framework's desktop help pages.
-
-:meta hide-value:
-"""
-
 INDEX = "index"
 """The topic of the default page: ``index.md``."""
 

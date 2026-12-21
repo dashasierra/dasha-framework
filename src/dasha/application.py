@@ -1,8 +1,9 @@
-"""Applications that run on the desktop."""
+"""Applications, and the desktop that runs them."""
 
 import importlib
 import os
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -16,6 +17,9 @@ if TYPE_CHECKING:
     from dasha.manager import PresentationManager
     from dasha.shortcuts import Shortcuts
     from dasha.terminal import Terminal
+
+_COLOUR_OPTIONS = ("--no-color", "--monochrome")
+"""The command line options that an application run directly takes."""
 
 
 class Application:
@@ -31,6 +35,26 @@ class Application:
     """Whether it runs in another process."""
     log_folder: Path | None = None
     """Folder for the stand-alone log."""
+    leading_options_only: bool = False
+    """Whether ``--no-color`` counts only before the other arguments."""
+
+    @classmethod
+    def arguments(cls) -> list[str]:
+        """The command line's arguments, without ``--no-color``."""
+        return cls._command_line()[1]
+
+    @classmethod
+    def _command_line(cls) -> tuple[bool, list[str]]:
+        """Whether no colour was asked for, and the other arguments."""
+        given = sys.argv[1:]
+        if cls.leading_options_only:
+            end = 0
+            while end < len(given) and given[end] in _COLOUR_OPTIONS:
+                end += 1
+        else:
+            end = given.index("--") if "--" in given else len(given)
+        kept = [one for one in given[:end] if one not in _COLOUR_OPTIONS]
+        return len(kept) < end, kept + given[end:]
 
     def __init__(self) -> None:
         self.manager: "PresentationManager | None" = None
@@ -179,7 +203,7 @@ class Application:
             manager.error_log_folder = Path(self.log_folder)
         given = terminal is not None
         # Before ``start``, which can change it.
-        manager.use_starting_theme(saved=not given)
+        self._use_first_theme(manager, on_given_terminal=given)
         if terminal is None:
             # pylint: disable-next=import-outside-toplevel
             from dasha.terminal import Terminal
@@ -204,3 +228,67 @@ class Application:
             summary = manager.recovery.summary(manager.stopped_by_errors)
             say(f"{self.name}: {summary}", file=sys.stderr)
         return 1 if manager.stopped_by_errors else 0
+
+    def _use_first_theme(
+        self, manager: "PresentationManager", *, on_given_terminal: bool
+    ) -> None:
+        """Choose the theme that a run of its own starts with.
+
+        :param manager: What it runs on.
+        :param on_given_terminal: Whether the caller gave the terminal, so
+            that neither the command line nor what is remembered counts.
+        """
+        if not on_given_terminal and self._command_line()[0]:
+            manager.set_theme("monochrome", remember=False)
+        else:
+            manager.use_starting_theme(saved=not on_given_terminal)
+
+
+class DesktopApplication(Application):
+    """An application that is the desktop, as ``dasha desktop`` runs it."""
+
+    @classmethod
+    def presentation_manager(
+        cls, shortcuts: "Shortcuts | None" = None
+    ) -> "PresentationManager":
+        """A new presentation manager for the desktop to run on.
+
+        :param shortcuts: Key bindings, or ``None`` for the defaults.
+        """
+        raise NotImplementedError
+
+    @classmethod
+    def autostart(cls) -> Sequence[str]:
+        """Ids of the applications to start with the desktop."""
+        return ()
+
+    def run(
+        self,
+        terminal: "Terminal | None" = None,
+        *,
+        shortcuts: "Shortcuts | None" = None,
+    ) -> int:
+        """Run the desktop; return an exit code.
+
+        :param terminal: Terminal to use, or ``None`` for the command line's.
+        :param shortcuts: Key bindings, or ``None`` for the defaults.
+        """
+        if terminal is None and os.environ.get(ADDRESS_VARIABLE):
+            say(f"{self.name}: cannot run inside a desktop", file=sys.stderr)
+            return 1
+        if terminal is None and shortcuts is None:
+            # By name: the command line imports the manager, which imports this.
+            command = importlib.import_module("dasha.__main__")
+            arguments = [command.DESKTOP, *sys.argv[1:]]
+            return int(command.main(arguments, desktop=type(self)))
+        manager = self.presentation_manager(shortcuts)
+        if terminal is not None:
+            manager.run(terminal)
+            return 0
+        # pylint: disable-next=import-outside-toplevel
+        from dasha.terminal import Terminal
+
+        self._use_first_theme(manager, on_given_terminal=False)
+        with Terminal() as real:
+            manager.run(real)
+        return 0
