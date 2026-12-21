@@ -365,6 +365,8 @@ class Store(Home):
         self.patch_call(net, "download", side_effect=self.download)
         self.patch_call(install, "make_venv", side_effect=self.make_venv_here)
         self.patch_call(install, "base_python", return_value=["python"])
+        # Others installed on this computer, which a test must not depend on.
+        self.others = self.patch_call(install, "installed_pythons", return_value=[])
         self.python_version: tuple[int, ...] | None = tuple(sys.version_info[:3])
         # What the Python that makes environments says its version is.
         self.patch_call(
