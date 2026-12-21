@@ -229,7 +229,7 @@ never split.
 
 ## Applications in processes of their own
 
-On the Dasha Desktop (`dasha desktop`), every application runs in **its own
+On a desktop (`dasha desktop`), every application runs in **its own
 process**, so an application that crashes, hangs or needs different
 libraries cannot bring down the others, or the desktop. The application
 code is the same either way: `Application.run()` runs on the desktop that
@@ -268,7 +268,7 @@ AppServer, an AppHost per application  <->  ClientManager
   this is used only in place of a name the desktop guessed (Run... names an
   application after its script or class). An installed or built-in
   application's name is decided by the desktop, so no application can
-  impersonate another, and none may call itself Dasha Framework.
+  impersonate another, and none may call itself what the desktop calls itself.
 - **Loading.** An application has connected well before it has anything to
   show, since its `start` runs after the `welcome`. It becomes the active
   application only when it sends its first message that shows or does
@@ -526,9 +526,12 @@ and so on). `HelpView` chooses a style for each kind, so a change of theme
 needs no new layout, and it lays the page out again only when the width
 changes. The module draws nothing, and knows nothing of windows.
 
-## Configuration (`dasha.settings`)
+## Configuration
 
-Config... in the system menu (`PresentationManager.configuration_dialog`)
+This is part of Dasha Desktop, not of the framework: the `dasha_desktop.settings`
+package in `apps/desktop/`.
+
+Config... in the desktop's system menu (`DesktopManager.configuration_dialog`)
 changes, from within Dasha Framework, everything that the command line and the
 settings files configure. It is a `ConfigurationDialog`, with a tab for each of
 four pages:
@@ -614,8 +617,8 @@ are not undone by Cancel.
 
 The format and the rules for fetching and installing are on [the catalogue](catalogue.md) page; this is how it fits the rest of Dasha Framework.
 
-- **Nothing in these modules draws or reads the keyboard**, apart from `dasha.browse` and `dasha.settings.cataloguelist`. `dasha.appstore` prints through `printing.say` and asks through `printing.ask_yes`, as `dasha.install` does, and `install_entry(..., quiet=True)` captures what pip and `venv` print and gives them no input, so that the desktop's screen and keys are left alone.
-- **Work apart from the screen.** `dasha.browse.in_background(manager, work, done)` runs `work` in a thread and hands its result (or the exception) to `done` with `manager.call_from_thread`. The modal loop in `PresentationManager.execute` services that queue, so a fetch or an install does not freeze the desktop. A dialog that has started work does not close until it is done: a thread cannot be stopped half way, and the network functions have deadlines, so it does end. A dialog tested without threads passes `spawn=` to run the work at once.
+- **Nothing in these modules draws or reads the keyboard**: Dasha Desktop's Browse and Catalogues dialogs do that. `dasha.appstore` prints through `printing.say` and asks through `printing.ask_yes`, as `dasha.install` does, and `install_entry(..., quiet=True)` captures what pip and `venv` print and gives them no input, so that the desktop's screen and keys are left alone.
+- **Work apart from the screen.** The Browse dialog's `dasha_desktop.browse.in_background(manager, work, done)` runs `work` in a thread and hands its result (or the exception) to `done` with `manager.call_from_thread`. The modal loop in `PresentationManager.execute` services that queue, so a fetch or an install does not freeze the desktop. A dialog that has started work does not close until it is done: a thread cannot be stopped half way, and the network functions have deadlines, so it does end. A dialog tested without threads passes `spawn=` to run the work at once.
 - **Everything is built aside.** An install is made in a `.staging-*` folder beside the real one in `~/.dasha/files/`, and moved into place only when every step has worked, with the old files put back if the last step fails. The staging folder is removed afterwards, whatever happened, and so is a virtual environment that this install made, if it did not finish. (A crash of the whole program can leave a `.staging-*` folder behind, which is safe to delete.)
 - **State is in files of its own.** What was installed is in `~/.dasha/receipts/<id>.json`, and the catalogues in `~/.dasha/catalogues.toml`, because the readers of manifests and `settings.toml` refuse anything they do not know, so a file written by a newer version could stop an older one from starting. An unknown receipt or catalogue file only costs a feature.
 - **Which catalogue an application is from** is its receipt's `catalogue` (the index's address). `appstore.Offer` pairs an entry with the catalogue it was found in, so that the CLI and the Browse dialog install from, and update from, that address and no other.
