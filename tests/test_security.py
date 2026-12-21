@@ -35,7 +35,7 @@ from dasha.remote import MAX_MENU_DEPTH, MAX_TEXT, MAX_WINDOWS, application_name
 from dasha.terminal import Terminal
 from tests.support import hosted, pipe, serving
 from tests.test_hosting import drain, of_type
-from tests.test_waiting_dialogs import state
+from tests.test_dialog import state
 
 
 def item(label: str, shortcut: str = "", submenu: Any = None) -> dict[str, Any]:

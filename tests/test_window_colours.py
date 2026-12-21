@@ -16,7 +16,7 @@ from tests.hosted_apps import Hello
 from tests.support import hosted, pipe
 from tests.test_hosting import WELCOME, drain, of_type
 from tests.test_theme import ThemeIsolation
-from tests.test_waiting_dialogs import state
+from tests.test_dialog import state
 
 DARK = Style(foreground=BRIGHT_WHITE, background=BLACK)
 LOUD = Style(foreground=RED, background=BLACK)
