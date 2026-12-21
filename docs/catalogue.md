@@ -23,7 +23,7 @@ An entry is a table, written as TOML by its author and as a JSON object in the i
 
 | Setting | | Meaning |
 |---|---|---|
-| `id` | required | What `dasha ID` starts it by: lower-case letters, digits and single hyphens, at most 40. Not `desktop`. |
+| `id` | required | What `dasha ID` starts it by: lower-case letters, digits and single hyphens, at most 40. `desktop` is for a desktop: what is installed with it is what `dasha desktop` runs. |
 | `name` | required | The name in the Applications menu, at most 60 characters. |
 | `summary` | required | One line, at most 120 characters. |
 | `version` | required | The version this entry installs, such as `1.2.0`. |
@@ -145,7 +145,7 @@ class = "Notepad"
 - `download` saves a file only if its SHA-256 is the one expected, and only whole: nothing is left behind when it fails.
 - `fetch_cached` keeps a copy of the last good index in `~/.dasha/cache/`, asks the server only whether it has changed (`ETag`), and uses the copy, saying so, when the server cannot be reached. A copy is kept only after it has been read successfully, so a bad index cannot replace a good one.
 
-Nothing here uses threads of its own, so the desktop can call these functions from a worker thread to keep its windows responsive, which `dasha.browse` does.
+Nothing here uses threads of its own, so the desktop can call these functions from a worker thread to keep its windows responsive, which Dasha Desktop's Browse dialog does.
 
 ## What this does not protect against
 
@@ -200,6 +200,7 @@ export HOME=/tmp/dasha-try
 dasha add-catalogue local http://127.0.0.1:8765/index.json --yes
 dasha search-apps --catalogue local
 dasha get-app ID --catalogue local
+dasha get-app desktop
 dasha desktop
 ```
 
@@ -207,7 +208,7 @@ In the desktop, Config... → Applications → Catalogues... lists the catalogue
 
 ## Browsing from the desktop
 
-**Config... → Applications → Browse...** opens `dasha.browse.BrowseDialog`. It lists the catalogues (each fetched in turn, so one that fails does not hide the rest) with a search box, and describes the application chosen. The State column says **Got it** for an application installed from the catalogue it is in, **Update** when there is a newer version, **In use** when the id was installed from another catalogue (the button then says **Replace**), and **Unusable** for one that cannot run on this computer. The same rules apply as at the command prompt, with these differences, because the desktop owns the screen and keyboard:
+**Config... → Applications → Browse...** on Dasha Desktop opens its `BrowseDialog`. It lists the catalogues (each fetched in turn, so one that fails does not hide the rest) with a search box, and describes the application chosen. The State column says **Got it** for an application installed from the catalogue it is in, **Update** when there is a newer version, **In use** when the id was installed from another catalogue (the button then says **Replace**), and **Unusable** for one that cannot run on this computer. The same rules apply as at the command prompt, with these differences, because the desktop owns the screen and keyboard:
 
 - The catalogue is fetched, and an application installed, in a worker thread (`browse.in_background`), which hands its result back with `manager.call_from_thread`. The desktop keeps drawing, and the dialog cannot be closed while an install runs, as a thread cannot be stopped half way. The network functions have their own deadlines, so it ends.
 - Everything that an install runs (`python -m venv`, and pip) has its output captured and its input closed (`quiet=True` in `appstore.install_entry`), so that nothing is printed over the screen or reads keys meant for the desktop. If pip fails, the last lines of its output are shown in the dialog, made safe to show.
