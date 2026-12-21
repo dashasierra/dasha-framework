@@ -1,8 +1,15 @@
 # On the desktop
 
-So far, Notepad has run on a desktop of its own. Dasha Framework's own desktop can
-run any number of applications side by side, each in its own process, and
-lists them in its Applications menu. To add Notepad to it, install it:
+So far, Notepad has run on its own. Dasha Desktop can run any number of
+applications side by side, each in its own process, and lists them in its
+Applications menu. It is an application too, not part of the framework, so
+install it first:
+
+```bash
+dasha get-app desktop
+```
+
+Then install Notepad, to add it to the menu:
 
 ```bash
 dasha install-app notepad.py
@@ -10,7 +17,7 @@ dasha install-app notepad.py
 
 Then start the desktop, click `Dasha Desktop` at the left of the status bar
 (or press Ctrl+~), and choose Notepad from the Applications menu that pops
-up, or name it to start it there straight away (`dasha-desktop notepad`):
+up, or name it to start it there straight away (`dasha desktop notepad`):
 
 ```bash
 dasha desktop
@@ -24,7 +31,7 @@ first, so Notepad still offers to save your work.
 `dasha notepad` runs an installed Notepad on its own, just as
 `python notepad.py` does: there is no system menu, and Dasha Framework ends when
 Notepad does. To run Notepad once without installing it, use Run... in the
-system menu: name the script, and the dialog finds its application class,
+desktop's system menu: name the script, and the dialog finds its application class,
 and any virtual environment next to it, by itself. See
 [Applications](../guide.md#applications-dashaapplication) in the
 developer guide for more.
