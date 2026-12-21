@@ -10,6 +10,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from dasha import processes
@@ -204,6 +205,17 @@ class KillTests(unittest.TestCase):
         killpg.assert_called_once_with(4242, 9)
         process.kill.assert_called_once_with()
 
+    def test_without_a_job_it_is_killed_all_the_same(self) -> None:
+        """A process whose job could not be made is still ended."""
+        # pylint: disable-next=consider-using-with
+        process = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"]
+        )
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        ProcessTree(process).kill()
+        self.assertIsNotNone(process.poll())
+
     def test_group_gone_already(self) -> None:
         """A group that has gone already is fine."""
         process = fake_process(running=False)
@@ -259,6 +271,41 @@ class AliveTests(unittest.TestCase):
             running.return_value = None  # cannot be told
             self.assertTrue(is_alive(12))
             kill.assert_called_once_with(12, 0)
+
+    def macos_record(self, stat: int | None, *, fails: bool = False) -> bool | None:
+        """What ``_macos_running`` makes of a scripted kernel record.
+
+        :param stat: The process state in the record, or ``None`` for no record.
+        :param fails: Whether the kernel refuses to answer.
+        """
+        offset = 4 * ctypes.sizeof(ctypes.c_void_p) + ctypes.sizeof(ctypes.c_int)
+
+        def sysctl(
+            _mib: object, _length: int, info: Any, size: Any, *_args: object
+        ) -> int:
+            if fails:
+                return -1
+            # pylint: disable-next=protected-access
+            size._obj.value = 0 if stat is None else 648  # passed by reference
+            if stat is not None:
+                info[offset] = bytes([stat])
+            return 0
+
+        library = mock.Mock(sysctl=sysctl)
+        with mock.patch.object(ctypes, "CDLL", return_value=library):
+            # pylint: disable-next=protected-access
+            return processes._macos_running(12)
+
+    def test_macos_record_by_state(self) -> None:
+        """Running, or not: a zombie, no such process, or no answer.
+
+        The real record is read by the test below, on macOS; this reads
+        scripted ones on any system.
+        """
+        self.assertTrue(self.macos_record(2))  # SRUN
+        self.assertFalse(self.macos_record(processes._SZOMB))  # pylint: disable=W0212
+        self.assertFalse(self.macos_record(None))
+        self.assertIsNone(self.macos_record(2, fails=True))
 
     @unittest.skipUnless(sys.platform == "darwin", "sysctl's kinfo_proc is macOS's")
     def test_macos_kernel_record(self) -> None:
