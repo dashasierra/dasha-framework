@@ -251,7 +251,6 @@ class PseudoTerminalTests(unittest.TestCase):
         session.wait_for("handed over")
         self.assertTrue(session.pty.foreground_busy())
 
-    @unittest.skipIf(sys.platform == "win32", "folders are passed to fork")
     def test_working_folder(self) -> None:
         """The program starts in the working folder it is given."""
         with tempfile.TemporaryDirectory() as folder:
@@ -260,7 +259,6 @@ class PseudoTerminalTests(unittest.TestCase):
             session.wait_for(f"in {folder}")
             self.assertTrue(session.pty.wait(PATIENCE))
 
-    @unittest.skipIf(sys.platform == "win32", "folders are passed to fork")
     def test_working_folder_that_is_not_there(self) -> None:
         """A working folder that is not a folder cannot be used."""
         with tempfile.TemporaryDirectory() as folder:
