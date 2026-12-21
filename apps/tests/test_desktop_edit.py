@@ -47,9 +47,6 @@ class EditTests(Configuration):
 
     def setUp(self) -> None:
         super().setUp()
-        patcher = mock.patch.object(receipts, "RECEIPT_FOLDER", self.home / "receipts")
-        patcher.start()
-        self.addCleanup(patcher.stop)
         self.entry = AppEntry(
             id="snake", name="Snake", target=str(self.home / "snake.py:Snake")
         )
@@ -388,9 +385,6 @@ class ContextMenuTests(Configuration):
 
     def setUp(self) -> None:
         super().setUp()
-        patcher = mock.patch.object(receipts, "RECEIPT_FOLDER", self.home / "receipts")
-        patcher.start()
-        self.addCleanup(patcher.stop)
         showing = mock.patch.object(Answering, "can_show_dialogs", True)
         showing.start()
         self.addCleanup(showing.stop)
