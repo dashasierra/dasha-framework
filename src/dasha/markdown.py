@@ -376,7 +376,7 @@ class _Parser:
         assert first is not None
         ordered = first.group(2) is not None
         items: list[list[Block]] = []
-        while at < len(lines):
+        while True:  # each time round, ``at`` is on a line
             marker = _MARKER.match(lines[at])
             if marker is None or (marker.group(2) is not None) != ordered:
                 break

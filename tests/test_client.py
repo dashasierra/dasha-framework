@@ -312,6 +312,14 @@ class RunHostedTests(unittest.TestCase):
         self.assertEqual(self.run_with(close=True), 1)
         self.assertIn("went away", self.err.getvalue())
 
+    def test_welcomed_without_a_theme(self) -> None:
+        """With no theme sent, the application's own is kept."""
+        before = Window.frame_style
+        code = self.run_with(WELCOME, {"type": "quit"})
+        self.assertEqual(code, 0)
+        self.assertEqual(Window.frame_style, before)
+        self.assertFalse(Widget.key_releases)
+
     def test_welcomed_with_a_theme(self) -> None:
         """Welcomed with a theme, it runs until told to quit."""
         colours = theme.theme_to_json(theme.MONOCHROME_THEME, base="monochrome")

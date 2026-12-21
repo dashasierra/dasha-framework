@@ -454,6 +454,14 @@ class ContextMenuTests(Configuration):
         self.table = self.dialog().applications.table
         self.assertEqual(self.labels(), [])
 
+    def test_nothing_is_offered_when_none_is_highlighted(self) -> None:
+        """With no application highlighted, there is nothing to name."""
+        for path in (self.home / "apps").glob("*.toml"):
+            path.unlink()
+        page = self.dialog().applications
+        # pylint: disable-next=protected-access
+        self.assertIsNone(page._menu_for())
+
     def test_a_long_name_is_cut_short(self) -> None:
         """At 20 characters at most, shown cut off."""
         registry.write_manifest(

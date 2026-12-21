@@ -339,11 +339,10 @@ def download(
             f"cannot save {destination}: {error.strerror or error}"
         ) from error
     finally:
-        if temporary:
-            try:
-                os.unlink(temporary)
-            except OSError:
-                pass  # moved into place, or never made
+        try:
+            os.unlink(temporary)  # an empty name is no file, so nothing happens
+        except OSError:
+            pass  # moved into place, or never made
     return size
 
 

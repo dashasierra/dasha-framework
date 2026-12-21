@@ -137,7 +137,8 @@ def read_custom(path: Path | None = None) -> tuple[list[Location], list[str]]:
                 name[:24] if isinstance(name, str) and name.isprintable() else number
             )
             problems.append(f"{file.name}: catalogue {label}: {problem}")
-        elif isinstance(name, str) and isinstance(url, str):
+        else:
+            assert isinstance(name, str) and isinstance(url, str)  # no problem
             found.append(Location(name=name, url=url))
     if len(items) > MAX_CUSTOM:
         problems.append(f"{file.name}: more than {MAX_CUSTOM} catalogues")

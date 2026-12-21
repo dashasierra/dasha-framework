@@ -94,7 +94,7 @@ class PosixPty(PseudoTerminal):
             if self._fd is not None:
                 try:
                     termios.tcsetwinsize(self._fd, (max(1, lines), max(1, columns)))
-                except OSError:
+                except (OSError, termios.error):  # termios.error is no OSError
                     pass  # ending
 
     def close(self) -> None:

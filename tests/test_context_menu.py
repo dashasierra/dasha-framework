@@ -223,6 +223,24 @@ class ContextMenuTests(unittest.TestCase):
         popup.status = "ignored"
         self.assertEqual(popup.status, "First")
 
+    def test_a_step_that_reaches_nothing_choosable(self) -> None:
+        """Stepping by two from a greyed-out item, past only greyed-out ones."""
+        menu = Menu(
+            "",
+            [
+                MenuItem("&One", lambda: None),
+                MenuItem("T&wo", enabled=lambda: False),
+                MenuItem("T&hree", lambda: None),
+                MenuItem("&Four", enabled=lambda: False),
+            ],
+        )
+        popup = MenuPopup(menu)
+        popup.items.highlight = 1  # the mouse can rest on a greyed-out item
+        popup.items.move(2)  # 3, 1, 3, 1: none of them can be chosen
+        self.assertEqual(popup.items.highlight, 1)
+        popup.items.move(1)  # one at a time, the next one is found
+        self.assertEqual(popup.items.highlight, 2)
+
     def test_a_repeated_letter(self) -> None:
         """A repeated mnemonic letter."""
         menu = Menu(

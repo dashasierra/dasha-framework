@@ -1,11 +1,12 @@
 """Tests for the cross-platform Terminal wrapper, using a fake console."""
 
 import os
+import sys
 import unittest
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from dasha.terminal import Terminal, ansi
+from dasha.terminal import Terminal, _make_console, ansi
 
 
 class FakeConsole:
@@ -192,6 +193,42 @@ class TerminalTests(unittest.TestCase):
         """A terminal with no usable size is treated as 80x24."""
         with patch("os.get_terminal_size", return_value=os.terminal_size((0, 0))):
             self.assertEqual(tuple(Terminal(self.stream).size()), (80, 24))
+
+
+class TerminalFailureTests(unittest.TestCase):
+    """What Terminal does when the real terminal fails it."""
+
+    def test_console_restored_when_entering_fails(self) -> None:
+        """If writing the opening sequences fails, the console is put back."""
+        console = FakeConsole()
+        stream = Mock()
+        stream.write.side_effect = OSError("gone")
+        with patch("dasha.terminal._make_console", return_value=console):
+            terminal = Terminal(stream)
+        with self.assertRaises(OSError):
+            with terminal:
+                self.fail("should not be entered")
+        self.assertEqual(console.calls, ["enable", "restore"])
+
+
+class MakeConsoleTests(unittest.TestCase):
+    """The backend is chosen by platform; each is tried on any system."""
+
+    def test_windows(self) -> None:
+        """Windows gets the Windows console."""
+        module = Mock()
+        modules = {"dasha.terminal._windows": module}
+        with patch("sys.platform", "win32"), patch.dict(sys.modules, modules):
+            console = _make_console()
+        self.assertIs(console, module.WindowsConsole.return_value)
+
+    def test_other_systems(self) -> None:
+        """Everything else gets the POSIX console."""
+        module = Mock()
+        modules = {"dasha.terminal._posix": module}
+        with patch("sys.platform", "linux"), patch.dict(sys.modules, modules):
+            console = _make_console()
+        self.assertIs(console, module.PosixConsole.return_value)
 
 
 class AnsiTests(unittest.TestCase):

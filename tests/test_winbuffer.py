@@ -4,10 +4,13 @@ import ctypes
 import sys
 import unittest
 from ctypes import wintypes
+from unittest.mock import patch
 
 if sys.platform == "win32":
+    from dasha.terminal import _winbuffer
     from dasha.terminal._winbuffer import (
         COORD,
+        CONSOLE_SCREEN_BUFFER_INFO,
         SMALL_RECT,
         ScrollBarHider,
         buffer_info,
@@ -176,6 +179,34 @@ if sys.platform == "win32":
             hider.hide()
             self.assertFalse(hider.is_active)
             hider.restore()  # harmless
+
+    class ScrollBarHiderEdgeTests(unittest.TestCase):
+        """The cases that need no console: it is described, not attached."""
+
+        def test_failing_call_raises(self) -> None:
+            """A call Windows refuses raises ``OSError``."""
+            with self.assertRaises(OSError):
+                buffer_info(0)
+
+        def test_refit_before_hide_does_nothing(self) -> None:
+            """With nothing saved, there is nothing to fit."""
+            with patch.object(_winbuffer, "buffer_info") as info:
+                ScrollBarHider(0).refit()
+            info.assert_not_called()
+
+        def test_refit_of_a_buffer_that_fits(self) -> None:
+            """A buffer already the size of its window is not resized."""
+            fitted = CONSOLE_SCREEN_BUFFER_INFO(
+                dwSize=COORD(80, 24), srWindow=SMALL_RECT(0, 0, 79, 23)
+            )
+            hider = ScrollBarHider(0)
+            hider._saved = (fitted, [])  # pylint: disable=protected-access
+            with (
+                patch.object(_winbuffer, "buffer_info", return_value=fitted),
+                patch.object(_winbuffer, "_SetConsoleScreenBufferSize") as resize,
+            ):
+                hider.refit()
+            resize.assert_not_called()
 
 
 if __name__ == "__main__":
