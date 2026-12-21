@@ -9,9 +9,12 @@ terminal directly.
 
 <p align="center"><img alt="Dasha Desktop Screenshot Sample" src="https://raw.githubusercontent.com/dashasierra/dasha-framework/master/docs/desktop-sample.png" /></p>
 
+The screenshot is [Dasha Desktop](#dasha-desktop), a desktop written with
+Dasha Framework and installed on its own.
+
 ## Features
 
-**The desktop**
+**Windows and menus**
 
 - Overlapping windows that can be moved, resized, maximised, minimised and
   closed with the mouse or the keyboard, each with a drop shadow and with
@@ -20,23 +23,19 @@ terminal directly.
   context menus; and a status bar showing help and clickable key hints.
 - Several applications side by side, each in its own process, so one that
   crashes or hangs affects only its own windows.
-- Themes (Default, Dark, Monochrome, Vision, or your own) and animations, both of
-  which can be changed while Dasha Framework is running and are remembered.
-- Config... in the system menu (the Configuration dialog) changes everything that the command line
-  and the settings files do: the theme and every colour, the keyboard
-  shortcuts, animations, the applications to start with the desktop, and
-  the installed applications. It saves to the same files.
-- A command prompt (Alt+F12) for running commands without shutting
-  Dasha Framework down: your own shell, until you type `exit`.
+- Themes (Default, Dark, Monochrome, Vision, or your own) and animations,
+  which are remembered.
+- A command prompt (Alt+F12) for running commands without shutting down:
+  your own shell, until you type `exit`.
 - A catalogue of applications to install, kept in a public GitHub
   repository ([dasha-apps](https://github.com/dashasierra/dasha-apps)) so that
-  nobody has to run a server: browse it in Config... or with `dasha search-apps`,
-  and install and update with one command. Each entry is pinned to exactly what
-  was reviewed, and you can add catalogues of your own.
+  nobody has to run a server: search it with `dasha search-apps`, and install
+  and update with one command. Each entry is pinned to exactly what was
+  reviewed, and you can add catalogues of your own.
 
 **For applications**
 
-- An `Application` class that runs unchanged either on the desktop or on
+- An `Application` class that runs unchanged either on a desktop or on
   its own in a terminal.
 - Widgets: labels, buttons, text boxes and text areas (with undo, the
   clipboard, word wrap and line numbers), check boxes, radio buttons,
@@ -47,7 +46,7 @@ terminal directly.
 - Dialog boxes, ready-made questions and a file dialog.
 - Help windows, opened with F1: an application's own pages of Markdown, with
   links between them, history and search, going straight to the topic for
-  the widget with the focus. Dasha Framework has help of its own for the desktop.
+  the widget with the focus.
 - Installed applications can have their own virtual environments, for
   libraries that Dasha Framework does not include.
 
@@ -66,7 +65,7 @@ terminal directly.
   terminal cannot show it).
   Dasha Framework honours [`NO_COLOR`](https://no-color.org).
 - **Every key can be remapped, and every colour is a theme role**, set in
-  Config... or in a JSON file of your own.
+  a JSON file of your own, or in Dasha Desktop.
 - **Nothing reaches the terminal unchecked.** Control characters in a file,
   a title or any other text are displayed as their code page 437 pictures,
   and are never sent to the terminal to act on. Applications talk to the
@@ -102,27 +101,22 @@ Or, from a copy of this repository, install it in editable mode:
 python -m pip install -e .
 ```
 
-Then start the desktop:
+Run on its own, `dasha` only shows its usage: it needs an application to
+run, or `desktop` once [Dasha Desktop](#dasha-desktop) is installed. No
+applications come with the package, but Notepad and Terminal are in the
+catalogue, so a computer that has only the package from PyPI can have them:
 
 ```bash
-dasha desktop
+dasha get-app notepad
 ```
-
-or, for short:
 
 ```bash
-dasha-desktop
+dasha notepad
 ```
 
-Run on its own, `dasha` only shows its usage: it needs `desktop`, or an
-application to run. The desktop starts empty. Clicking `Dasha Desktop` at the
-left of the status bar (or pressing Ctrl+~) pops up the Applications menu,
-which lists the installed applications. None come with the
-package, but Notepad and Terminal are in the catalogue (`dasha get-app notepad`,
-`dasha get-app terminal`, or Config... > Applications > Browse...), so a
-computer that has only the package from PyPI can have them. The repository's
-`apps/` folder has three to try: Notepad, a
-Demo of the widgets, and Terminal, which runs your shell in a window (see [apps/README.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/README.md)).
+The repository's `apps/` folder has three to try: Notepad, a Demo of the
+widgets, and Terminal, which runs your shell in a window (see
+[apps/README.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/README.md)).
 Install them with:
 
 ```bash
@@ -137,26 +131,61 @@ dasha install-app apps/demo.py
 dasha install-app apps/terminal.py
 ```
 
-Then start the desktop (`dasha desktop`) and choose them from the
-Applications menu, or name them to start them on it straight away:
+Then name them to run them, one or several together:
 
 ```bash
-dasha-desktop notepad
+dasha notepad demo
 ```
 
-(`dasha desktop notepad` is the same.) You can also name an application to
-run it on its own, without the desktop, exactly as running its script
-would:
+This runs them exactly as running their scripts would, without a desktop.
+
+## Dasha Desktop
+
+Dasha Desktop is a desktop for your applications, written with Dasha
+Framework. It is not part of the `dasha-framework` package, so whatever
+ships the framework does not include the desktop. Install it from the
+catalogue:
 
 ```bash
-dasha notepad
+dasha get-app desktop
+```
+
+Then start it:
+
+```bash
+dasha desktop
+```
+
+It starts empty. Clicking `Dasha Desktop` at the left of the status bar (or
+pressing Ctrl+~) pops up the Applications menu, which lists the installed
+applications. Name some to start them on it straight away:
+
+```bash
+dasha desktop notepad demo
+```
+
+On top of the framework's windows and menus, its system menu has:
+
+- **Config...**, which changes everything that the command line and the
+  settings files do: the theme and every colour, the keyboard shortcuts,
+  animations, the applications to start with the desktop, and the installed
+  applications. It saves to the same files.
+- **Run...**, which runs a Python script or module as an application, once.
+- Help of its own, also opened with F1.
+
+Config... > Applications > **Browse...** shows the catalogue, to install and
+update applications from. Its source is in
+[apps/desktop/](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/desktop/), and from a copy of this repository
+it can be installed with:
+
+```bash
+dasha install-app apps/desktop/desktop.py --id desktop
 ```
 
 ### Finding more applications
 
 The catalogue lists applications that can be installed with their own virtual
-environments, if they need packages. From Config... → Applications →
-**Browse...** on the desktop, or from a command prompt:
+environments, if they need packages. From a command prompt:
 
 ```bash
 dasha search-apps
@@ -172,8 +201,9 @@ dasha update-apps --check
 
 `get-app` says where an application's code comes from and asks before it
 installs anything, as installing runs the application's code. Catalogues of other
-people can be added with `dasha add-catalogue NAME URL` (or Config... →
-Applications → **Catalogues...**); add only ones you trust. See
+people can be added with `dasha add-catalogue NAME URL` (or, on Dasha
+Desktop, Config... → Applications → **Catalogues...**); add only ones you
+trust. See
 [the catalogue](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/catalogue.md)
 for how it works and how to run your own.
 
@@ -217,7 +247,7 @@ if __name__ == "__main__":
     raise SystemExit(Hello().run())
 ```
 
-The same class also runs on the Dasha Desktop, in its own process. To
+The same class also runs on Dasha Desktop, in its own process. To
 list it in the Applications menu, install it. If it needs libraries that
 Dasha Framework does not include, it can have a virtual environment of its own:
 
@@ -252,7 +282,7 @@ in the developer guide, and the example applications in `apps/`.
 | `-d DEPTH`, `--colour-depth DEPTH` | Draw colours at `24bit`, `256` or `16` colours, or `auto` (the default); remembered for next time |
 | `-m`, `--show-mouse` | Invert the cell under the mouse, for terminals that show no pointer; remembered for next time |
 | `-k`, `--key-test` | Show the name of each key as you press it (Ctrl+C to finish) |
-| `desktop [APP ...]` | Start the desktop, with these applications on it (as `dasha-desktop [APP ...]` does) |
+| `desktop [APP ...]` | Start [Dasha Desktop](#dasha-desktop), once installed, with these applications on it |
 | `APP ...` | Run just these applications, by id or name, without the desktop |
 
 An application can be named by its id (`dasha notepad`) or by its name, in
@@ -265,10 +295,10 @@ One of the last two is needed, except with `--init-shortcuts`,
 `--init-colours`, `--init-theme` or `--key-test`: `dasha` with nothing to
 run shows its usage and an error.
 
-`-d` and `-m` are kept in `~/.dasha/settings.toml`, as Config...
-keeps them, so you need give them only once: `dasha desktop -d 16` starts in
-16 colours from then on. `-d auto` goes back to letting Dasha Framework decide,
-and `` Alt+` `` or Config... stops showing the mouse.
+`-d` and `-m` are kept in `~/.dasha/settings.toml`, so you need give them
+only once: `dasha notepad -d 16` starts in 16 colours from then on. `-d auto`
+goes back to letting Dasha Framework decide, and `` Alt+` `` stops showing
+the mouse.
 
 If something goes wrong inside Dasha Framework itself, it writes the details to a
 log in `~/.dasha/logs/`, tells you where, and carries on, so that your
@@ -276,8 +306,9 @@ applications and their work are not lost. If it says so, save your work and
 restart Dasha Framework, and please report the log.
 
 If arrow keys or function keys sometimes act as Escape over a slow SSH
-connection, raise how long Escape waits for the rest of a key (Config...,
-the Behaviour page; 100 ms by default). If a shortcut does not work in your
+connection, raise how long Escape waits for the rest of a key
+(`escape_timeout` in `settings.toml`, in milliseconds, or the Behaviour page
+of Dasha Desktop's Config...; 100 by default). If a shortcut does not work in your
 terminal or over SSH (Alt keys often do not), you can remap it: see [docs/shortcuts.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/shortcuts.md).
 To see exactly what your terminal sends for each key, run:
 
@@ -285,33 +316,31 @@ To see exactly what your terminal sends for each key, run:
 dasha --key-test
 ```
 
-For a terminal without colour, run `dasha desktop --monochrome` (or `--no-color`), or set
+For a terminal without colour, add `--monochrome` (or `--no-color`), to
+`dasha` or to an application's own script, or set
 `NO_COLOR` to keep colour out altogether (the themes cannot be changed until
-it is removed). To change the colours while Dasha Framework is running, choose a
-theme in Config... (from the system menu): Default, Dark, Monochrome, Vision, or one of
-your own in `~/.dasha/themes/` (see [docs/colours.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/colours.md)).
+it is removed). There are four themes, Default, Dark, Monochrome and Vision,
+and you can add your own in `~/.dasha/themes/` (see
+[docs/colours.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/docs/colours.md)).
 Menus drop down, and windows zoom as they are minimised, maximised and
-restored. To turn these animations off, or back on, use the Behaviour page of
-Config... in the system menu.
+restored; `animations = false` in `settings.toml` turns that off.
 
-If your terminal shows no mouse pointer, press `` Alt+` `` (or run
-`dasha desktop -m`) to show where the mouse is: the cell under it is
-inverted. Press `` Alt+` `` again to stop. Dasha Framework remembers the choice.
+If your terminal shows no mouse pointer, press `` Alt+` `` (or start with
+`-m`) to show where the mouse is: the cell under it is inverted. Press
+`` Alt+` `` again to stop. Dasha Framework remembers the choice.
 
-To run commands without shutting Dasha Framework down, press Alt+F12 or choose
-Prompt from the system menu. Your own screen and shell come back:
+To run commands without shutting down, press Alt+F12, or on Dasha Desktop
+choose Prompt from the system menu. Your own screen and shell come back:
 `cmd.exe` on Windows (`COMSPEC`), or `$SHELL` elsewhere. Type `exit` to
-return to the desktop exactly as you left it. Your applications keep
-running meanwhile.
+return exactly as you left it. Your applications keep running meanwhile.
 
-Everything above can also be changed from within Dasha Framework: choose
-Config... from the system menu. Its pages cover the theme and each part of
-the screen's colours (RGB colours included), the keyboard shortcuts,
-animations, how colours are drawn, showing the mouse and the
-applications to start with the desktop, and installing and uninstalling
-applications. Changes show at once; OK or Apply saves them to the usual
-files (the colours file, the shortcuts file and `settings.toml`), and Cancel
-puts them back.
+On Dasha Desktop, everything above can also be changed with Config... in the
+system menu. Its pages cover the theme and each part of the screen's colours
+(RGB colours included), the keyboard shortcuts, animations, how colours are
+drawn, showing the mouse and the applications to start with the desktop, and
+installing and uninstalling applications. Changes show at once; OK or Apply
+saves them to the usual files (the colours file, the shortcuts file and
+`settings.toml`), and Cancel puts them back.
 
 ## Development
 
@@ -334,7 +363,7 @@ The built pages are written to `docs/_build/html`.
 src/dasha/     the package (src layout, so tests run against the installed code)
 frozen/        the entry point of a PyInstaller build of dasha (dasha.spec)
 tests/         unittest test suite
-apps/          example applications and their tests (not in the package)
+apps/          Dasha Desktop, example applications and their tests (not in the package)
 docs/          project documentation
 ```
 

@@ -43,6 +43,8 @@ jobs:
       - name: pylint (Dasha Framework and its tests)
         # What to check and how come from .pylintrc.
         run: python -m pylint
-      - name: pylint (example applications)
+      - name: pylint (applications)
         working-directory: apps
-        run: python -m pylint --rcfile=../.pylintrc *.py tests
+        run: >-
+          python -m pylint --rcfile=../.pylintrc
+          *.py desktop/desktop.py desktop/dasha_desktop tests

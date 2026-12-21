@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 import venv
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -17,17 +17,20 @@ from multiprocessing.connection import Connection
 from typing import TYPE_CHECKING, cast
 from unittest import mock
 
-from dasha import logs
+from dasha import logs, registry
+from dasha.application import DesktopApplication
 from dasha.canvas import Canvas
+from dasha.dialog import Dialog
+from dasha.manager import PresentationManager
 from dasha.processes import DESKTOP_PID_VARIABLE
 from dasha.protocol import ADDRESS_VARIABLE
 from dasha.shell import SUSPENDED_VARIABLE
+from dasha.shortcuts import Shortcuts
 from dasha.style import NO_COLOUR_TERMINALS
 from dasha.window import Window
 
 if TYPE_CHECKING:
     from dasha.hosting import AppHost, AppServer
-    from dasha.manager import PresentationManager
 
 # What would change how Dasha Framework behaves in ways no test asks for: taken out
 # of the environment, so that the tests pass whatever they are run from (a
@@ -67,6 +70,9 @@ ROOT = Path(__file__).resolve().parents[1]
 HOSTED_APPS = ROOT / "tests" / "hosted_apps.py"
 """The applications the tests start, as a script."""
 
+HOSTED_HELP = ROOT / "tests" / "hosted_help"
+"""The help pages of an application the tests start."""
+
 
 def pipe() -> tuple[Connection, Connection]:
     """Two connected ends (typed as plain connections on every system)."""
@@ -102,7 +108,7 @@ def isolated_home(case: unittest.TestCase) -> Path:
     """
     # pylint: disable=import-outside-toplevel
     import dasha.__main__
-    from dasha import registry, style, theme
+    from dasha import style, theme
 
     folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
     case.addCleanup(folder.cleanup)
@@ -137,15 +143,72 @@ def serving(case: unittest.TestCase, manager: "PresentationManager") -> "AppServ
     return server
 
 
+class KeyTaker(Dialog):
+    """A dialog that takes every key, as one asking for a key does."""
+
+    takes_every_key = True
+
+    def __init__(self) -> None:
+        super().__init__("Add a key", 52, 8)
+        self.key: str | None = None
+        """The key pressed."""
+
+    def handle_key(self, key: str, shortcuts: Shortcuts) -> bool:
+        del shortcuts
+        self.key = key
+        self.result = "ok"
+        return True
+
+
+class StubDesktop(DesktopApplication):
+    """A bare desktop for ``dasha desktop``, in place of Dasha Desktop."""
+
+    name = "Stub Desktop"
+
+    @classmethod
+    def presentation_manager(
+        cls, shortcuts: Shortcuts | None = None
+    ) -> PresentationManager:
+        """A new manager for the desktop to run on.
+
+        :param shortcuts: Key bindings, or ``None`` for the defaults.
+        """
+        return PresentationManager(shortcuts=shortcuts)
+
+    @classmethod
+    def autostart(cls) -> Sequence[str]:
+        """Ids of the applications to start with the desktop."""
+        return registry.read_autostart(registry.SETTINGS_PATH)
+
+
+def run_desktop(arguments: list[str]) -> int:
+    """``dasha desktop`` with ``StubDesktop`` as the desktop.
+
+    :param arguments: Command-line arguments after ``desktop``.
+    """
+    # pylint: disable-next=import-outside-toplevel
+    from dasha.__main__ import main
+
+    return main(["desktop", *arguments], desktop=StubDesktop)
+
+
+def desktop_output(*arguments: str) -> tuple[int, str, str]:
+    """Run ``dasha desktop``; return exit code, stdout and stderr.
+
+    :param arguments: Command-line arguments after ``desktop``.
+    """
+    out, err = StringIO(), StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = run_desktop(list(arguments))
+    return code, out.getvalue(), err.getvalue()
+
+
 def started_desktop(*arguments: str) -> tuple[int, mock.MagicMock, str]:
     """Run ``dasha desktop`` (see ``started``).
 
     :param arguments: Command-line arguments.
     """
-    # pylint: disable=import-outside-toplevel
-    from dasha.__main__ import main
-
-    return started(main, ["desktop", *arguments])
+    return started(run_desktop, list(arguments))
 
 
 def started(
@@ -161,7 +224,7 @@ def started(
     errors = StringIO()
     with (
         mock.patch("dasha.__main__.Terminal"),
-        mock.patch("dasha.__main__._desktop") as desktop,
+        mock.patch("dasha.__main__._prepare_manager") as desktop,
         mock.patch.object(sys, "stdin", terminal),
         mock.patch.object(sys, "stdout", terminal),
         redirect_stderr(errors),
@@ -242,9 +305,6 @@ class Home(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
-        # pylint: disable-next=import-outside-toplevel
-        from dasha import registry
-
         for name, value in (
             ("MANIFEST_FOLDER", self.root / "apps"),
             ("VENV_FOLDER", self.root / "venvs"),

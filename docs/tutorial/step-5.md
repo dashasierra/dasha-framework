@@ -10,8 +10,6 @@ line and those chosen with File > Open....
 - `os`, from Python's standard library, for working with paths: a file's
   name (`os.path.basename`), its folder (`os.path.dirname`), its full path
   (`os.path.abspath`), and whether it exists (`os.path.exists`);
-- `sys`, also from the standard library, for the command line's arguments
-  (`sys.argv`);
 - `Sequence`, added to the import from `collections.abc`, for the type of
   the list of paths Notepad is given;
 - {py:func}`~dasha.dialog.information` from `dasha.dialog`, a dialog that
@@ -38,8 +36,9 @@ below), or a new, empty window if none of them could be opened:
 :end-at: "            self.new()"
 ```
 
-The paths come from the command line: `sys.argv` is the command that ran
-the program, so `sys.argv[1:]` is everything after `notepad.py`:
+The paths come from the command line: `Notepad.arguments()` is everything
+after `notepad.py`, apart from `--no-color` (or `--monochrome`), which
+Dasha Framework takes for itself to run Notepad without colour:
 
 ```{literalinclude} notepad5.py
 :language: python

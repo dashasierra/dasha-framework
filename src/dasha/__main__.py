@@ -4,11 +4,13 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
-from dasha import __version__, keytest, shell
+from dasha import __version__, host, keytest, shell
 from dasha import style, theme
 from dasha import appstore, catalogues, install, registry
+from dasha.application import DesktopApplication
 from dasha.config import write_atomically
 from dasha.manager import PresentationManager
 from dasha.printing import say
@@ -20,14 +22,14 @@ DESKTOP = registry.DESKTOP_ID
 """The command word that starts the desktop."""
 
 
-def _desktop(  # pylint: disable=too-many-arguments
+def _prepare_manager(  # pylint: disable=too-many-arguments
     shortcuts: Shortcuts | None,
     names: Sequence[str],
     *,
+    desktop: type[DesktopApplication] | None = None,
     processes: bool = True,
     entries: dict[str, AppEntry] | None = None,
     theme_name: str | None = "default",
-    alone: bool = False,
     animations: bool = True,
     paths: tuple[Path, Path] | None = None,
     colour_depth: str = "auto",
@@ -35,14 +37,14 @@ def _desktop(  # pylint: disable=too-many-arguments
     escape_timeout: int = registry.ESCAPE_TIMEOUT,
     submenu_delay: int = registry.SUBMENU_DELAY,
 ) -> PresentationManager:
-    """Run the desktop with the named applications.
+    """A manager ready to run the named applications.
 
     :param shortcuts: Key bindings, or ``None`` for the defaults.
     :param names: Ids of the applications to start.
+    :param desktop: The desktop to run them on, or ``None`` for on their own.
     :param processes: Whether each application gets its own process.
     :param entries: Known applications, or ``None`` for the installed ones.
     :param theme_name: Starting theme, or ``None`` for the colours file's.
-    :param alone: Whether to run the applications on their own.
     :param animations: Whether animations are on.
     :param paths: Shortcuts and colours files, if not the defaults.
     :param colour_depth: How colours are drawn.
@@ -52,7 +54,10 @@ def _desktop(  # pylint: disable=too-many-arguments
     """
     if entries is None:
         entries, _ = install.known_applications()
-    manager = PresentationManager(shortcuts=shortcuts)
+    if desktop is None:
+        manager = PresentationManager(shortcuts=shortcuts)
+    else:
+        manager = desktop.presentation_manager(shortcuts)
     manager.use_processes = processes
     manager.theme_name = theme_name
     manager.remember_theme = True
@@ -66,10 +71,8 @@ def _desktop(  # pylint: disable=too-many-arguments
     if paths is not None:
         manager.shortcuts_path, manager.colours_path = paths
     manager.register(entries.values())
-    if alone:
+    if desktop is None:
         manager.stand_alone(_listed([entries[name].name for name in names]))
-    else:
-        manager.use_own_help()
     for name in names:
         manager.start(entries[name])
     return manager
@@ -102,13 +105,57 @@ def _find(name: str, entries: dict[str, AppEntry]) -> list[str]:
     ]
 
 
+def _installed_desktop(entries: dict[str, AppEntry]) -> type[DesktopApplication] | None:
+    """The installed desktop's class, or ``None``, having said why not.
+
+    :param entries: Known applications.
+    """
+    entry = entries.get(DESKTOP)
+    if entry is None:
+        say(
+            "dasha: Dasha Desktop is not installed; "
+            f"install it with: dasha get-app {DESKTOP}",
+            file=sys.stderr,
+        )
+        return None
+    if entry.venv is not None:
+        problem = "it cannot have a virtual environment of its own"
+    else:
+        try:
+            found = host.find(entry.target)
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            problem = f"{type(error).__name__}: {error}"  # whatever its code did
+        else:
+            if issubclass(found, DesktopApplication):
+                return found
+            problem = f"{entry.target} is not a desktop"
+    say(f"dasha: the desktop could not be started: {problem}", file=sys.stderr)
+    return None
+
+
+@dataclass(frozen=True)
+class _Startup:
+    """What to run."""
+
+    entries: dict[str, AppEntry]
+    """The applications offered."""
+    names: list[str]
+    """Ids of those to start."""
+    desktop: type[DesktopApplication] | None = None
+    """The desktop, or ``None`` to run them on their own."""
+
+
 def _startup(
-    names: Sequence[str], *, desktop: bool = False
-) -> tuple[dict[str, AppEntry], list[str]] | None:
-    """The known applications and the ids to start, or ``None``.
+    names: Sequence[str],
+    *,
+    desktop: bool = False,
+    desktop_class: type[DesktopApplication] | None = None,
+) -> _Startup | None:
+    """What to run, or ``None``.
 
     :param names: Names given on the command line.
     :param desktop: Whether the desktop is starting.
+    :param desktop_class: The desktop to use, or ``None`` for the installed one.
     """
     if os.environ.get(shell.SUSPENDED_VARIABLE):
         say(
@@ -120,11 +167,17 @@ def _startup(
     entries, problems = install.known_applications()
     for problem in problems:
         say(f"dasha: {problem} (left out)", file=sys.stderr)
-    try:
-        autostart = registry.read_autostart(registry.SETTINGS_PATH) if desktop else []
-    except ManifestError as error:
-        say(f"dasha: {error}", file=sys.stderr)
-        return None
+    autostart: Sequence[str] = ()
+    if desktop:
+        desktop_class = desktop_class or _installed_desktop(entries)
+        if desktop_class is None:
+            return None
+        entries.pop(DESKTOP, None)  # not an application on itself
+        try:
+            autostart = desktop_class.autostart()
+        except ManifestError as error:
+            say(f"dasha: {error}", file=sys.stderr)
+            return None
     unknown = [name for name in autostart if name not in entries]
     ids: list[str] = []
     for name in names:
@@ -148,20 +201,21 @@ def _startup(
             file=sys.stderr,
         )
         return None
-    return entries, [*autostart, *(app_id for app_id in ids if app_id not in autostart)]
+    return _Startup(
+        entries,
+        [*autostart, *(app_id for app_id in ids if app_id not in autostart)],
+        desktop_class,
+    )
 
 
-def _parse_arguments(
-    argv: Sequence[str] | None, *, desktop: bool = False
-) -> argparse.Namespace:
+def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     """Parse the command line.
 
     :param argv: Arguments, or ``None`` for ``sys.argv``.
-    :param desktop: Whether this is ``dasha-desktop``.
     """
     parser = argparse.ArgumentParser(
-        prog="dasha-desktop" if desktop else "dasha",
-        description="Dasha Framework - a text-mode desktop and application framework.",
+        prog="dasha",
+        description="Dasha Framework - a text-mode application framework.",
     )
     parser.add_argument(
         "-v", "--version", action="version", version=f"Dasha Framework {__version__}"
@@ -194,7 +248,7 @@ def _parse_arguments(
         "--init-theme",
         metavar="NAME",
         help=f"write a new theme, NAME, to edit: a file in {theme.THEMES_FOLDER}, "
-        "offered by the Theme page of Config...",
+        "offered by the Theme page of Dasha Desktop's Config...",
     )
     parser.add_argument(
         "--monochrome",
@@ -227,20 +281,15 @@ def _parse_arguments(
         action="store_true",
         help="show the name of each key as you press it (Ctrl+C to finish)",
     )
-    if desktop:
-        apps_help = (
-            "applications, by id or name, to start on the desktop, after those "
-            "that start with it (dasha list-apps lists them)"
-        )
-    else:
-        apps_help = (
-            f"{DESKTOP} for the desktop, followed by any applications to start "
-            "on it; or applications, by id or name, to run on their own with no "
-            "desktop around them (dasha list-apps lists them)"
-        )
+    apps_help = (
+        f"{DESKTOP} for Dasha Desktop, followed by any applications to start "
+        "on it; or applications, by id or name, to run on their own with no "
+        "desktop around them (dasha list-apps lists them)"
+    )
     parser.add_argument("apps", nargs="*", metavar="APP", help=apps_help)
     parser.epilog = (
-        "The desktop: dasha desktop [APP ...], or dasha-desktop [APP ...]. "
+        f"Dasha Desktop is installed with dasha get-app {DESKTOP}, and started "
+        f"with dasha {DESKTOP} [APP ...]. "
         "Applications: dasha install-app, uninstall-app and list-apps; and "
         "from catalogues, search-apps, get-app and update-apps; and "
         "list-catalogues, add-catalogue and remove-catalogue (each with --help)."
@@ -248,9 +297,9 @@ def _parse_arguments(
     # Intermixed, so that options may come between applications, as in
     # "dasha desktop --monochrome notepad".
     args = parser.parse_intermixed_args(argv)
-    args.desktop = desktop
-    if args.apps[:1] == [DESKTOP]:
-        args.desktop, args.apps = True, args.apps[1:]
+    args.desktop = [name.casefold() for name in args.apps[:1]] == [DESKTOP]
+    if args.desktop:
+        args.apps = args.apps[1:]
     runs_nothing = (
         args.key_test
         or args.init_shortcuts
@@ -317,8 +366,8 @@ def _saved_theme() -> tuple[theme.Theme, str] | None:
         say(
             f'dasha: cannot use the theme "{name}" named in '
             f"{registry.SETTINGS_PATH}:\n  - {error}\n"
-            "Choose another in Config..., or take the "
-            "theme line out of the settings.",
+            "Choose another in Dasha Desktop's Config..., or take "
+            "the theme line out of the settings.",
             file=sys.stderr,
         )
         raise _Reported from error
@@ -413,15 +462,19 @@ def _take_the_screen(
     shortcuts: Shortcuts | None,
     theme_name: str | None,
     paths: tuple[Path, Path],
+    desktop_class: type[DesktopApplication] | None,
 ) -> int:
-    """Run the key test or the desktop; return an exit code.
+    """Run the key test, the applications or the desktop; return an exit code.
 
     :param args: Parsed arguments.
     :param shortcuts: Key bindings, if loaded.
     :param theme_name: Starting theme name, if any.
     :param paths: Shortcuts and colours files.
+    :param desktop_class: The desktop to use, or ``None`` for the installed one.
     """
-    startup = None if args.key_test else _startup(args.apps, desktop=args.desktop)
+    startup = None
+    if not args.key_test:
+        startup = _startup(args.apps, desktop=args.desktop, desktop_class=desktop_class)
     if startup is None and not args.key_test:
         return 1
     try:
@@ -443,19 +496,18 @@ def _take_the_screen(
         say("dasha: must be run in an interactive terminal", file=sys.stderr)
         return 1
     _remember_options(args)
-    desktop: PresentationManager | None = None
+    manager: PresentationManager | None = None
     try:
         with Terminal() as terminal:
             if startup is None:
                 keytest.run(terminal)
             else:
-                entries, names = startup
-                desktop = _desktop(
+                manager = _prepare_manager(
                     shortcuts,
-                    names,
-                    entries=entries,
+                    startup.names,
+                    desktop=startup.desktop,
+                    entries=startup.entries,
                     theme_name=theme_name,
-                    alone=not args.desktop,
                     animations=animations,
                     paths=paths,
                     colour_depth=colour_depth,
@@ -463,51 +515,55 @@ def _take_the_screen(
                     escape_timeout=escape_timeout,
                     submenu_delay=submenu_delay,
                 )
-                desktop.survive_errors = True  # fail softly (dasha.recovery)
-                desktop.run(terminal)
+                manager.survive_errors = True  # fail softly (dasha.recovery)
+                manager.run(terminal)
     except OSError as error:
         say(f"dasha: {error}", file=sys.stderr)
         return 1
-    if desktop is not None:
-        _report_unsaid(desktop)
-        if _report_errors(desktop):
+    if manager is not None:
+        _report_unsaid(manager)
+        if _report_errors(manager):
             return 1
     return 0
 
 
-def _report_errors(desktop: PresentationManager) -> bool:
-    """Report logged errors; return whether the desktop gave up.
+def _report_errors(manager: PresentationManager) -> bool:
+    """Report logged errors; return whether the manager gave up.
 
-    :param desktop: The desktop that ran.
+    :param manager: The manager that ran.
     """
-    recovery = desktop.recovery
+    recovery = manager.recovery
     if recovery is None:
         return False
-    say(f"dasha: {recovery.summary(desktop.stopped_by_errors)}", file=sys.stderr)
-    return desktop.stopped_by_errors
+    say(f"dasha: {recovery.summary(manager.stopped_by_errors)}", file=sys.stderr)
+    return manager.stopped_by_errors
 
 
-def _report_unsaid(desktop: PresentationManager) -> None:
-    """Print messages the desktop could not show.
+def _report_unsaid(manager: PresentationManager) -> None:
+    """Print messages the manager could not show.
 
-    :param desktop: The desktop that ran.
+    :param manager: The manager that ran.
     """
-    server = desktop.server
+    server = manager.server
     for title, message in server.notices if server is not None else []:
         say(f"dasha: {title}: {' '.join(message.split())}", file=sys.stderr)
 
 
-def main(argv: Sequence[str] | None = None, *, desktop: bool = False) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    desktop: type[DesktopApplication] | None = None,
+) -> int:
     """Run the ``dasha`` command; return an exit code.
 
     :param argv: Arguments, or ``None`` for ``sys.argv``.
-    :param desktop: Whether this is ``dasha-desktop``.
+    :param desktop: The desktop to use, or ``None`` for the installed one.
     """
     arguments = list(sys.argv[1:] if argv is None else argv)
     for commands in (install, appstore, catalogues):
         if arguments and arguments[0] in commands.COMMANDS:
             return int(commands.run(arguments))
-    args = _parse_arguments(arguments, desktop=desktop)
+    args = _parse_arguments(arguments)
     path: Path = args.shortcuts if args.shortcuts is not None else DEFAULT_PATH
 
     colours_path: Path = (
@@ -535,15 +591,7 @@ def main(argv: Sequence[str] | None = None, *, desktop: bool = False) -> int:
         return 1
     shortcuts, (colours, theme_name) = settings
     theme.apply_theme(colours)
-    return _take_the_screen(args, shortcuts, theme_name, (path, colours_path))
-
-
-def desktop_main(argv: Sequence[str] | None = None) -> int:
-    """Run the ``dasha-desktop`` command; return an exit code.
-
-    :param argv: Arguments, or ``None`` for ``sys.argv``.
-    """
-    return main(argv, desktop=True)
+    return _take_the_screen(args, shortcuts, theme_name, (path, colours_path), desktop)
 
 
 if __name__ == "__main__":

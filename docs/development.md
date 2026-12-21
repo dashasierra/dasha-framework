@@ -37,8 +37,8 @@ needs to be installed:
 python -m unittest discover -s tests -v
 ```
 
-These are Dasha Framework's own tests. The example applications in `apps/` have
-their own tests in `apps/tests/`, which are run from that folder (see
+These are Dasha Framework's own tests. The applications in `apps/`, Dasha
+Desktop and the examples, have their own tests in `apps/tests/`, which are run from that folder (see
 `apps/README.md`), so neither set depends on the other.
 
 `tests/support.py` holds helpers that the tests share:
@@ -55,15 +55,20 @@ their own tests in `apps/tests/`, which are run from that folder (see
 
 ## Test coverage
 
-coverage.py measures how much of Dasha Framework the tests exercise, including
-branches. Its settings are in `pyproject.toml` (`[tool.coverage.*]`), and it
-measures only `dasha`, not the tests or the example
-applications. Some tests start real application processes
+coverage.py measures how much of Dasha Framework and Dasha Desktop the tests
+exercise, including branches. Its settings are in `pyproject.toml`
+(`[tool.coverage.*]`). `dasha` is measured by the framework's tests alone, and
+Dasha Desktop (`apps/desktop`) by its own, in a run of its own; the tests and
+the example applications are not measured. Some tests start real application processes
 (`python -m dasha.host`). These are measured too, each writing its own
 data file, so combine the files before reporting:
 
 ```bash
 python -m coverage run -m unittest discover -s tests
+```
+
+```bash
+python -m coverage run --source=apps/desktop -m unittest discover -s apps/tests -t apps
 ```
 
 ```bash
@@ -119,7 +124,7 @@ check the exit status rather than the score:
 python -m pylint
 ```
 
-The example applications are linted and type-checked from `apps/` (see
+The applications in `apps/` are linted and type-checked from there (see
 `apps/README.md`).
 
 To type-check, in strict mode, with the paths taken from `pyproject.toml`:
@@ -141,7 +146,7 @@ what is medium or high severity, since the low ones are the program's own
 purpose, such as starting applications as processes:
 
 ```bash
-python -m bandit -c pyproject.toml -r src -ll
+python -m bandit -c pyproject.toml -r src apps/desktop -ll
 ```
 
 ```bash
@@ -323,8 +328,9 @@ a = Analysis(
     ['frozen/dasha_entry.py'],
     # Where dasha is: the entry script is not beside it.
     pathex=['src'],
-    # Imported by name (by Application.run), so the analysis cannot see it.
-    hiddenimports=['dasha.client'],
+    # Imported by name, or only by applications installed afterwards, such as
+    # Dasha Desktop, so the analysis cannot see them.
+    hiddenimports=[*collect_submodules('dasha'), 'ast'],
     # Its source files too, so the desktop can lend dasha to an
     # application in a virtual environment of its own.
     module_collection_mode={'dasha': 'pyz+py'},
@@ -336,8 +342,8 @@ a = Analysis(
 anything else as the dasha command line. It also accepts `-P`, which
 the desktop gives first so that a real Python does not import modules from
 the folder it runs in; a build never does that anyway, so the option is
-passed over. A copy of the built program named `dasha-desktop`
-(`dasha-desktop.exe`) is the `dasha-desktop` command, `dasha desktop`.
+passed over. Dasha Desktop is not built in: `dasha get-app desktop` installs
+it, and it runs inside the built program.
 `tests/test_frozen.py` checks the entry point against the very command the
 desktop builds (`AppHost.start`), so the two cannot drift apart unnoticed.
 Nothing in the package changes for the build, and the script is kept out of
@@ -456,9 +462,10 @@ The main catalogue is a separate repository, [dasha-apps](https://github.com/das
   ships a `py.typed` marker.
 - **The version** is defined in one place only: `__version__` in
   `src/dasha/__init__.py`.
-- **The example applications stay out of the package.** They live in
-  `apps/` at the repository root rather than under `src/`, so that the wheel
-  contains only the framework. Dasha Framework's code and tests never import them.
+- **The applications stay out of the package.** Dasha Desktop and the
+  examples live in `apps/` at the repository root rather than under `src/`,
+  so that the wheel contains only the framework. Dasha Framework's code and
+  tests never import them.
 - **Examples pass arguments by name.** In `apps/`, in the tutorial, and in
   every example in the documentation (the README and these pages), every
   call into Dasha Framework, and to the example's own functions and

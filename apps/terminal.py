@@ -157,6 +157,8 @@ class Terminal(Application):
     """
 
     name = "Terminal"
+    # What follows the command's name is the command's, --no-color and all.
+    leading_options_only = True
 
     def __init__(self, command: Sequence[str] = ()) -> None:
         super().__init__()
@@ -424,4 +426,4 @@ class Terminal(Application):
 
 
 if __name__ == "__main__":
-    raise SystemExit(Terminal(command=sys.argv[1:]).run())
+    raise SystemExit(Terminal(command=Terminal.arguments()).run())

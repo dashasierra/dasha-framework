@@ -7,11 +7,6 @@ from dasha import registry, theme
 from dasha.canvas import Rect
 from dasha.config import write_atomically
 from dasha.dialog import Dialog, confirm, information
-from dasha.settings.applications import ApplicationsPage, EditDialog, InstallDialog
-from dasha.settings.appearance import ThemePage
-from dasha.settings.colours import ColourDialog
-from dasha.settings.keys import KeyDialog, ShortcutsPage
-from dasha.settings.lists import stay_open
 from dasha.shortcuts import Shortcuts
 from dasha.style import COLOUR_DEPTHS
 from dasha.widgets import (
@@ -25,6 +20,16 @@ from dasha.widgets import (
     Widget,
 )
 from dasha.widgets.tabs import TabPage
+
+from dasha_desktop.settings.applications import (
+    ApplicationsPage,
+    EditDialog,
+    InstallDialog,
+)
+from dasha_desktop.settings.appearance import ThemePage
+from dasha_desktop.settings.colours import ColourDialog
+from dasha_desktop.settings.keys import KeyDialog, ShortcutsPage
+from dasha_desktop.settings.lists import stay_open
 
 if TYPE_CHECKING:
     from dasha.manager import PresentationManager

@@ -18,7 +18,7 @@ from dasha.widgets import Button, Column, Label, Table
 from dasha.widgets.tabs import TabPage
 
 if TYPE_CHECKING:
-    from dasha.settings import ConfigurationDialog
+    from dasha_desktop.settings import ConfigurationDialog
 
 SHORTCUT_FILES = [("Shortcuts files", "*.json")]
 

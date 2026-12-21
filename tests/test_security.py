@@ -238,8 +238,8 @@ class NamesTests(Desktop):
 
     def test_never_dasha(self) -> None:
         """No application may call itself what the desktop calls itself."""
-        self.assertEqual(self.greet("app", "Dasha Desktop", guessed=True), "app")
-        self.assertEqual(self.greet("app", "dasha-desktop", guessed=True), "app")
+        self.assertEqual(self.greet("app", "Dasha Framework", guessed=True), "app")
+        self.assertEqual(self.greet("app", "dasha-framework", guessed=True), "app")
         self.assertEqual(self.greet("app", " \x1b\n ", guessed=True), "app")
         self.assertEqual(application_name(42), "42")
 

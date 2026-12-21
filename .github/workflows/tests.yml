@@ -1,5 +1,6 @@
 # Runs Dasha Framework's own tests (tests/) on Linux, Windows and macOS, with the
 # oldest Python it supports and the newest, measuring coverage as they run.
+# Dasha Desktop's tests (in apps/tests/) run too, for the coverage of apps/desktop.
 # Any failing test fails the check. The coverage job then combines what
 # every run measured, and fails if the total is under 95%.
 name: Tests
@@ -46,6 +47,11 @@ jobs:
         # Settings in pyproject.toml ([tool.coverage.*]): dasha
         # only, and the application processes the tests start too.
         run: python -m coverage run -m unittest discover -s tests -v
+      - name: Dasha Desktop's tests, measuring its coverage
+        # Only apps/desktop: dasha is measured by its own tests alone.
+        run: >-
+          python -m coverage run --source=apps/desktop
+          -m unittest discover -s apps/tests -t apps
       - name: Coverage on this platform
         # For the summary page only: each platform leaves the others'
         # terminal code unmeasured, so the floor is checked on the total.

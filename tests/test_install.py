@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from io import StringIO
 from pathlib import Path
 from typing import cast, Any
@@ -19,13 +20,15 @@ from dasha.appstore import PythonCheck
 from dasha.host import find
 from dasha.manager import PresentationManager
 from dasha.registry import AppEntry, read_manifest, venv_python
-from dasha.rundialog import RunDialog
 from dasha.terminal import Terminal
-from tests.hosted_apps import Hello
-from tests.support import HOSTED_APPS, Home, serving, tests_importable
-from tests.test_application import Scripted, run
+from tests.support import (
+    HOSTED_APPS,
+    Home,
+    StubDesktop,
+    serving,
+    tests_importable,
+)
 from tests.test_appstore import URL, Store, make_entry
-from tests.test_browse import Browsing
 from tests.test_hosting import SlowTerminal
 
 
@@ -83,14 +86,22 @@ class InstallTests(Home):
         self.assertIn("--force", err)
         self.assertEqual(self.command("install-app", str(self.script), "--force")[0], 0)
 
-    def test_never_called_desktop(self) -> None:
-        """No application can be called desktop."""
-        for args in (["--id", "desktop"], ["--name", "Desktop", "--force"]):
-            with self.subTest(args=args):
-                code, _, err = self.command("install-app", str(self.script), *args)
-                self.assertEqual(code, 1)
-                self.assertIn('"desktop" cannot be an application\'s id', err)
-        self.assertFalse((self.root / "apps" / "desktop.toml").exists())
+    def test_a_desktop(self) -> None:
+        """An application installed as ``desktop`` is what the desktop is."""
+        script = self.write(
+            "scripts/desk.py",
+            "from dasha.application import DesktopApplication\n"
+            "class Desk(DesktopApplication):\n"
+            '    name = "Desk"\n',
+        )
+        code, out, _ = self.command("install-app", str(script), "--id", "desktop")
+        self.assertEqual(code, 0)
+        self.assertIn("Start it with: dasha desktop", out)
+        self.assertNotIn("Applications menu", out)
+        startup = _startup([], desktop=True)
+        assert startup is not None and startup.desktop is not None
+        self.assertEqual(startup.desktop.name, "Desk")
+        self.assertNotIn("desktop", startup.entries)
 
     def test_create_venv_needs_a_python(self) -> None:
         """``--create-venv`` needs a Python."""
@@ -381,12 +392,14 @@ class StartupTests(Home):
         self.write("apps/welcome.toml", 'name = "Welcome"\nscript = "w.py"\n')
         self.write("apps/notepad.toml", 'name = "Notepad"\nscript = "n.py"\n')
         self.write("settings.toml", 'autostart = ["welcome"]\n')
-        named, desktop = _startup(["notepad"]), _startup([], desktop=True)
+        named, desktop = _startup(["notepad"]), _startup(
+            [], desktop=True, desktop_class=StubDesktop
+        )
         assert named is not None and desktop is not None
-        self.assertEqual((named[1], desktop[1]), (["notepad"], ["welcome"]))
-        both = _startup(["notepad"], desktop=True)
+        self.assertEqual((named.names, desktop.names), (["notepad"], ["welcome"]))
+        both = _startup(["notepad"], desktop=True, desktop_class=StubDesktop)
         assert both is not None
-        self.assertEqual(both[1], ["welcome", "notepad"])
+        self.assertEqual(both.names, ["welcome", "notepad"])
 
     def test_problems(self) -> None:
         """An unknown name, or settings that cannot be read, stop it."""
@@ -394,15 +407,15 @@ class StartupTests(Home):
         with redirect_stderr(err):
             self.assertIsNone(_startup(["nothing"]))
             self.write("settings.toml", "autostart = 1\n")
-            self.assertIsNone(_startup([], desktop=True))
+            self.assertIsNone(_startup([], desktop=True, desktop_class=StubDesktop))
             self.write("settings.toml", "")
             self.write("apps/bad.toml", "nonsense")
-            self.assertIsNotNone(_startup([], desktop=True))
+            self.assertIsNotNone(_startup([], desktop=True, desktop_class=StubDesktop))
         self.assertIn("(left out)", err.getvalue())
 
 
 class MenuTests(unittest.TestCase):
-    """Groups in the Applications menu, and Run...."""
+    """Groups in the Applications menu."""
 
     def test_groups(self) -> None:
         """Grouped entries are listed in submenus, among the rest by name."""
@@ -427,81 +440,14 @@ class MenuTests(unittest.TestCase):
         assert games is not None
         self.assertEqual([item.label for item in games.items], ["&Chess", "&Snake"])
 
-    def test_run_dialog_starts_what_it_answers(self) -> None:
-        """Run dialog starts what it answers."""
-        manager = Scripted()
-        started: list[object] = []
-        manager.start = started.append  # type: ignore[method-assign,assignment]
-        manager.register(Hello)
-        manager.actions += [manager.run_dialog, manager.quit]
-        run(manager, ["x", *"tests.hosted_apps:Hello", "\r", "x"])
-        self.assertEqual(len(started), 1)
-        entry = started[0]
-        assert isinstance(entry, AppEntry)
-        self.assertEqual(
-            (entry.target, entry.name, entry.venv),
-            ("tests.hosted_apps:Hello", "Hello", None),
-        )
-
-    def test_run_dialog_needs_the_desktop_running(self) -> None:
-        """Run dialog needs the desktop running."""
-        PresentationManager().run_dialog()  # nothing to show it on: nothing
-
-
-class RunDialogTests(Home):
-    """Checking what Run... was given."""
-
-    def answer(
-        self, program: str, class_name: str = "", venv_path: str = ""
-    ) -> RunDialog:
-        """Answer the Run dialog.
-
-        :param program: The program.
-        :param class_name: The class.
-        :param venv_path: The virtual environment.
-        """
-        dialog = RunDialog(program, venv_path)
-        dialog.class_box.text = class_name
-        dialog.accept()
-        return dialog
-
-    def test_scripts(self) -> None:
-        """A script, with or without a class named."""
-        dialog = self.answer(str(self.script))
-        assert dialog.entry is not None
-        self.assertEqual(
-            (dialog.result, dialog.entry.target, dialog.entry.name),
-            ("ok", str(self.script), "script"),
-        )
-        dialog = self.answer(str(self.script), "Script")
-        assert dialog.entry is not None
-        self.assertEqual(dialog.entry.target, f"{self.script}:Script")
-
-    def test_modules(self) -> None:
-        """module:Class, or the module with the class beside it."""
-        for program, class_name in (("pkg.mod:App", ""), ("pkg.mod", "App")):
-            dialog = self.answer(program, class_name)
-            assert dialog.entry is not None
-            self.assertEqual(dialog.entry.target, "pkg.mod:App")
-
-    def test_complaints(self) -> None:
-        """What is wrong is said, and nothing is answered."""
-        for program, class_name, venv_path, words in (
-            ("", "", "", "Name a script"),
-            ("nowhere.py", "", "", "No such script"),
-            ("pkg.mod", "", "", "Give a module"),
-            ("pkg.mod:App", "", str(self.root), "No Python"),
-        ):
-            dialog = self.answer(program, class_name, venv_path)
-            self.assertIsNone(dialog.result)
-            self.assertIn(words, dialog.info.text)
-
-    def test_a_venv(self) -> None:
-        """A venv."""
-        made = self.make_venv()
-        dialog = self.answer("pkg.mod:App", "", str(made))
-        assert dialog.entry is not None
-        self.assertEqual(dialog.entry.venv, str(made.resolve()))
+    def test_one_taken_off(self) -> None:
+        """An application unregistered is not offered; an unknown id is."""
+        manager = PresentationManager()
+        manager.register([AppEntry("a", "Alpha", "a:A")])
+        manager.unregister("nothing")
+        manager.unregister("a")
+        labels = [item.label for item in manager.applications_menu.items]
+        self.assertEqual(labels, ["(None installed)"])
 
 
 class HostScriptTests(Home):
@@ -948,31 +894,42 @@ class Commands(Store):
         self.assertFalse(Path(registry.VENV_FOLDER / "stats").exists())
 
 
-class Dialog(Browsing):
-    """The Browse dialog uses it."""
+class ChangeApplicationTests(Home):
+    """What a desktop changes about an installed application."""
 
-    def test_unusable_follows_the_python_that_makes_environments(self) -> None:
-        """An application that its Python is too old for is Unusable."""
-        self.entries = [make_entry("pypi", id="stats", name="Stats", min_python="3.14")]
-        self.python_version = OLD
-        dialog = self.dialog()
-        self.assertEqual(self.rows(dialog)[0][2], "Unusable")
-        self.assertTrue(dialog.pythons.problem(dialog.shown[0].entry))
-        self.python_version = NEW
-        self.assertEqual(self.rows(self.dialog())[0][2], "")
+    def test_only_an_environment_that_install_app_made(self) -> None:
+        """Not one elsewhere, nor none at all."""
+        made = self.root / "venvs" / "a"
+        for venv_path, found in (
+            (None, None),
+            (str(self.root / "elsewhere"), None),
+            (str(made), made),
+        ):
+            with self.subTest(venv=venv_path):
+                entry = AppEntry("a", "Alpha", "a:A", venv=venv_path)
+                self.assertEqual(install.made_venv(entry), found)
 
-    def test_it_is_asked_in_the_background(self) -> None:
-        """Not by the screen's own thread: the work asks it first."""
-        asked: list[str] = []
+    def test_an_edit_of_one_not_from_a_catalogue(self) -> None:
+        """Its manifest is written, and no receipt is made."""
+        self.command("install-app", str(self.script), "--name", "Old")
+        old = read_manifest(self.root / "apps" / "old.toml")
+        with (
+            mock.patch.object(receipts, "read_receipt", return_value=None),
+            mock.patch.object(receipts, "write_receipt") as written,
+        ):
+            saved = install.save_edit(old, replace(old, name="New"))
+        self.assertEqual(saved.name, "New")
+        self.assertEqual(read_manifest(self.root / "apps" / "old.toml"), saved)
+        written.assert_not_called()
 
-        def ask(command: list[str]) -> tuple[int, ...]:
-            asked.append(command[0])
-            return NEW
 
-        self.patch_call(install, "python_version", side_effect=ask)
-        dialog = self.dialog()
-        self.assertEqual(asked, ["python"])
-        self.assertTrue(dialog.loaded)
+class RemoveApplicationTests(Home):
+    """install.remove_application, shared with dasha uninstall-app."""
+
+    def test_unknown(self) -> None:
+        """An id that is not installed, or not an id at all."""
+        with self.assertRaises(registry.ManifestError):
+            install.remove_application("../outside")
 
 
 if __name__ == "__main__":

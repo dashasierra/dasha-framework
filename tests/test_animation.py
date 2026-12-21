@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import cast
 from unittest import mock
 
-from dasha.__main__ import _desktop
+from dasha.__main__ import _prepare_manager
 from dasha.animation import WindowAnimation, between, frame_parts
 from dasha.canvas import Canvas, Rect
 from dasha.events import MouseEvent
@@ -19,7 +19,7 @@ from dasha.registry import (
 )
 from dasha.terminal import Terminal
 from dasha.window import Window
-from tests.support import isolated_home
+from tests.support import StubDesktop, isolated_home
 
 COLUMNS, LINES = 40, 12
 
@@ -373,11 +373,13 @@ class ToggleTests(unittest.TestCase):
     def test_desktop_animates_and_remembers(self) -> None:
         """The desktop remembers the setting."""
         isolated_home(self)
-        manager = _desktop(None, [], processes=False)
+        manager = _prepare_manager(None, [], processes=False, desktop=StubDesktop)
         self.assertTrue(manager.animations)
         self.assertTrue(manager.remember_animations)
         self.assertFalse(
-            _desktop(None, [], processes=False, animations=False).animations
+            _prepare_manager(
+                None, [], processes=False, animations=False, desktop=StubDesktop
+            ).animations
         )
 
     def test_window_animation_of(self) -> None:

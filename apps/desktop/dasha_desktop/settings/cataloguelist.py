@@ -4,12 +4,13 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from dasha import catalogues
-from dasha.browse import in_background, wrapped
 from dasha.catalogues import CataloguesError, Location
 from dasha.dialog import Dialog, confirm, question
 from dasha.printing import counted, printable
-from dasha.settings.lists import stay_open
 from dasha.widgets import Button, Column, Label, Paragraph, Table, TextBox, Widget
+
+from dasha_desktop.browse import in_background, wrapped
+from dasha_desktop.settings.lists import stay_open
 
 if TYPE_CHECKING:
     from dasha.manager import PresentationManager

@@ -10,11 +10,11 @@ from dasha.style import Colour, Rgb, Style
 from dasha.widgets import Button, CheckBoxes, ComboBox, Label, ListBox
 from dasha.widgets.button import SHADOW_SHAPES
 from dasha.widgets.tabs import TabPage
-from dasha.settings.colours import ColourDialog
-from dasha.settings.lists import stay_open
+from dasha_desktop.settings.colours import ColourDialog
+from dasha_desktop.settings.lists import stay_open
 
 if TYPE_CHECKING:
-    from dasha.settings import ConfigurationDialog
+    from dasha_desktop.settings import ConfigurationDialog
 
 COLOUR_CHOICES = ["default", *theme.COLOUR_NAMES]
 """Colours offered."""

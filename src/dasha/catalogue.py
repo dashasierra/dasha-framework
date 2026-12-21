@@ -11,7 +11,7 @@ from pathlib import Path
 
 import dasha
 from dasha import net
-from dasha.registry import DESKTOP_ID, SETTINGS_FOLDER, slug
+from dasha.registry import SETTINGS_FOLDER
 
 SCHEMA = 1
 """The newest index format that this version reads."""
@@ -412,8 +412,6 @@ def parse_entry(data: object, *, strict: bool = False) -> CatalogueEntry:
     if strict and unknown:
         raise CatalogueError(f'unknown setting "{unknown[0][:30]}"')
     app_id = reader.text("id", longest=40, required=True, pattern=_ID)
-    if slug(app_id) != app_id or app_id == DESKTOP_ID:
-        raise CatalogueError(f'"{app_id}" cannot be an application id')
     single = data.get("single_instance", False)
     if not isinstance(single, bool):
         raise CatalogueError('"single_instance" must be true or false')

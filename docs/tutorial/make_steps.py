@@ -49,7 +49,7 @@ STEPS: dict[int, tuple[str, list[Edit]]] = {
     8: (
         "an Edit menu",
         [
-            ("import sys\nimport time\n", "import sys\n"),
+            ("import time\n", ""),
             (Between("SINGLE_BOX = (", "def line_ending"), ""),
             (Between("    def _insert(self, text: str)", "    # Closing"), ""),
             (
@@ -117,7 +117,7 @@ STEPS: dict[int, tuple[str, list[Edit]]] = {
     4: (
         "a window class, and more windows",
         [
-            ("import os\nimport sys\n", ""),
+            ("import os\n", ""),
             (
                 "from collections.abc import Callable, Sequence\n",
                 "from collections.abc import Callable\n",
@@ -171,7 +171,7 @@ STEPS: dict[int, tuple[str, list[Edit]]] = {
                 "",
             ),
             (
-                "    raise SystemExit(Notepad(paths=sys.argv[1:]).run())",
+                "    raise SystemExit(Notepad(paths=Notepad.arguments()).run())",
                 "    raise SystemExit(Notepad().run())",
             ),
         ],

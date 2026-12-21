@@ -1,7 +1,6 @@
 """Notepad, step 8: an Edit menu."""
 
 import os
-import sys
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
@@ -415,4 +414,4 @@ class Notepad(Application):
 
 
 if __name__ == "__main__":
-    raise SystemExit(Notepad(paths=sys.argv[1:]).run())
+    raise SystemExit(Notepad(paths=Notepad.arguments()).run())

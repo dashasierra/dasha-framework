@@ -1,120 +1,56 @@
-"""Tests for the Configuration dialog."""
+"""Tests for Dasha Desktop's Configuration dialog."""
 
-# Config... runs other dialogs (file dialogs, questions, a key to press)
-# through its manager, so these tests answer them from a script.
+# dasha_desktop is found only once tests.desktop_support has added its folder.
+# pylint: disable=wrong-import-order
 # pylint: disable=protected-access
 
 import json
+import os
+import tempfile
 import unittest
-from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 from unittest import mock
-import tempfile
 
 from dasha import install, registry, theme
 from dasha.client import ClientManager
 from dasha.dialog import Dialog
 from dasha.filedialog import FileDialog
+from dasha.help import help_topic_of
 from dasha.hosting import AppServer
-from dasha.manager import PresentationManager
 from dasha.registry import AppEntry
-from dasha.settings import (
-    ColourDialog,
-    InstallDialog,
-    KeyDialog,
-    ConfigurationDialog,
-)
 from dasha.shortcuts import DEFAULTS, Shortcuts
 from dasha.style import RED, Rgb, Style
 from dasha.terminal import Terminal
-from dasha.widgets import Button, ComboBox, Label, ListBox
-from tests.support import hosted, isolated_home, pipe, without_styles
-from tests.test_hosting import WELCOME, drain, of_type
-from tests.test_manager import FakeTerminal
+from dasha.widgets import Button, Label, ListBox
 
-type Answer = Callable[[Dialog], str | None]
-"""Fills in a dialog and returns the answer."""
+from tests.desktop_support import (
+    WELCOME,
+    Answer,
+    Answering,
+    Cataloguing,
+    Configuration,
+    FakeTerminal,
+    Fits,
+    answered,
+    choose,
+    drain,
+    file_chosen,
+    hosted,
+    isolated_home,
+    of_type,
+    pipe,
+    press,
+    without_styles,
+)
 
-
-class Answering(PresentationManager):
-    """A desktop answering each dialog from a list."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.answers: list[Answer] = []
-        self.asked: list[str] = []
-
-    def execute(self, dialog: Dialog) -> str | None:
-        self.asked.append(dialog.title)
-        return self.answers.pop(0)(dialog)
-
-
-def press(dialog: Dialog, name: str) -> None:
-    """Press a dialog button.
-
-    :param dialog: The dialog.
-    :param name: Button name.
-    """
-    button = dialog.widget(name)
-    assert isinstance(button, Button)
-    button.activate()
-
-
-def choose(dialog: Dialog, name: str, item: str) -> None:
-    """Choose a combo box item.
-
-    :param dialog: The dialog.
-    :param name: Combo box name.
-    :param item: The item.
-    """
-    box = dialog.widget(name)
-    assert isinstance(box, ComboBox)
-    box.choose(box.items.index(item))
-
-
-def file_chosen(path: Path) -> Answer:
-    """An answer choosing a file.
-
-    :param path: The file.
-    """
-
-    def answer(dialog: Dialog) -> str:
-        assert isinstance(dialog, FileDialog)
-        dialog.path = str(path)
-        return "ok"
-
-    return answer
-
-
-def answered(result: str) -> Answer:
-    """An answer with a result.
-
-    :param result: The result.
-    """
-    return lambda dialog: result
-
-
-class Configuration(unittest.TestCase):
-    """A desktop whose settings files are in an empty folder."""
-
-    def setUp(self) -> None:
-        self.home = isolated_home(self)
-        self.manager = Answering()
-        self.manager.settings_path = self.home / "settings.toml"
-        self.manager.colours_path = self.home / "colours.json"
-        self.manager.shortcuts_path = self.home / "shortcuts.json"
-        self.manager.themes_folder = self.home / "themes"
-        self.manager.handle_resize(80, 24)
-
-    def dialog(self) -> ConfigurationDialog:
-        """Config..., as it opens."""
-        return ConfigurationDialog(self.manager)
-
-    def settings(self) -> str:
-        """What ``settings.toml`` holds."""
-        path = self.manager.settings_path
-        return path.read_text(encoding="utf-8") if path.exists() else ""
+from dasha_desktop.manager import DesktopManager
+from dasha_desktop.settings import (
+    ColourDialog,
+    ConfigurationDialog,
+    InstallDialog,
+    KeyDialog,
+)
 
 
 class OpeningTests(Configuration):
@@ -145,7 +81,7 @@ class OpeningTests(Configuration):
 
     def test_from_the_keyboard(self) -> None:
         """From the keyboard."""
-        manager = PresentationManager()
+        manager = DesktopManager()
         manager.settings_path = self.manager.settings_path
         keys = ["\x1b[21~", "c", "\x1b[6;5~", "\x1b", "", "\x11", "\r"]
         terminal = FakeTerminal(keys, sizes=[(80, 24)])
@@ -947,21 +883,12 @@ class SettingsProblemTests(Configuration):
         self.assertEqual(asked.result, "cancel")
 
 
-class RemoveApplicationTests(Configuration):
-    """install.remove_application, shared with dasha uninstall-app."""
-
-    def test_unknown(self) -> None:
-        """An id that is not installed, or not an id at all."""
-        with self.assertRaises(registry.ManifestError):
-            install.remove_application("../outside")
-
-
 class SettingsGapTests(unittest.TestCase):
     """The configuration dialog."""
 
     def test_replacing_a_file_that_is_there(self) -> None:
         """Asked about, and written when the answer is yes."""
-        manager = PresentationManager()
+        manager = DesktopManager()
         dialog = ConfigurationDialog(manager)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder, "settings.json")
@@ -969,6 +896,61 @@ class SettingsGapTests(unittest.TestCase):
             with mock.patch.object(dialog, "ask", return_value="ok"):
                 self.assertTrue(dialog.write(path, "new", "Shortcuts"))
             self.assertEqual(path.read_text(encoding="utf-8"), "new\n")
+
+
+class HelpTopicTests(unittest.TestCase):
+    """What F1 shows on each page."""
+
+    def test_configuration_has_topics(self) -> None:
+        """Configuration has topics."""
+        isolated_home(self)
+        dialog = ConfigurationDialog(DesktopManager())
+        self.assertEqual(help_topic_of(dialog), "configuration#theme")
+        dialog.tabs.select(2)
+        self.assertEqual(help_topic_of(dialog), "configuration#behaviour")
+
+
+class NoColourTests(unittest.TestCase):
+    """With ``NO_COLOR`` set."""
+
+    def test_configuration_theme_page_cannot_be_chosen(self) -> None:
+        """Config... opens on Shortcuts, with Theme greyed out."""
+        home = isolated_home(self)
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
+            manager = DesktopManager()
+            manager.handle_resize(80, 24)
+            manager.settings_path = home / "settings.toml"
+            manager.colours_path = home / "colours.json"
+            manager.themes_folder = home / "themes"
+            manager.use_starting_theme()
+            dialog = ConfigurationDialog(manager)
+            tabs = dialog.tabs
+            self.assertFalse(tabs.is_enabled(0))
+            self.assertEqual(tabs.selected, 1)
+            tabs.select(0)
+            tabs.activate_mnemonic("t")
+            self.assertEqual(tabs.selected, 1)
+            with mock.patch.dict(os.environ, {"NO_COLOR": ""}):
+                self.assertTrue(ConfigurationDialog(manager).tabs.is_enabled(0))
+
+
+class ConfigurationFitTests(Cataloguing, Fits):
+    """Every page of Configuration is checked, shown or not."""
+
+    def test_settings(self) -> None:
+        """Fits its frame."""
+        self.desktop.settings_path = self.root / "settings.toml"
+        self.desktop.colours_path = self.root / "colours.json"
+        self.desktop.shortcuts_path = self.root / "shortcuts.json"
+        self.desktop.themes_folder = self.root / "themes"
+        self.assert_fits(ConfigurationDialog(self.desktop))
+
+    def test_the_applications_page_needs_no_scrolling(self) -> None:
+        """Its row of buttons is no wider than the page."""
+        self.desktop.settings_path = self.root / "settings.toml"
+        dialog = ConfigurationDialog(self.desktop)
+        dialog.tabs.select(3)
+        self.assert_fits(dialog)
 
 
 if __name__ == "__main__":

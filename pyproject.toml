@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dasha-framework"
-description = "Dasha Framework: a dependency-free text-mode desktop and application framework for local and SSH terminals."
+description = "Dasha Framework: a dependency-free text-mode application framework for local and SSH terminals."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -79,14 +79,12 @@ docs = [
 
 [project.scripts]
 dasha = "dasha.__main__:main"
-# `dasha desktop`: the desktop, with any applications named started on it.
-dasha-desktop = "dasha.__main__:desktop_main"
 
 [tool.setuptools.dynamic]
 version = { attr = "dasha.__version__" }
 
 [tool.setuptools.package-data]
-dasha = ["py.typed", "helppages/*.md"]
+dasha = ["py.typed"]
 
 [tool.black]
 line-length = 88
@@ -98,10 +96,11 @@ max_line_length = 88
 aggressive = 1
 
 [tool.bandit]
-# Only the package: the tests and example applications run nothing untrusted.
+# The package and Dasha Desktop (apps/desktop): the tests and example
+# applications run nothing untrusted.
 # B101 is assert, which the code uses for type narrowing, and which only the
 # package's own state ever fails.
-exclude_dirs = ["tests", "apps", "docs", "frozen", ".venv"]
+exclude_dirs = ["tests", "docs", "frozen", ".venv"]
 skips = ["B101"]
 
 [tool.coverage.run]
@@ -117,6 +116,7 @@ parallel = true
 # CI combines the data from Linux, macOS and Windows, each measured in a
 # checkout of its own: every checkout's src/dasha is this one's.
 source = ["src/dasha", "*/src/dasha", "*\\src\\dasha"]
+desktop = ["apps/desktop", "*/apps/desktop", "*\\apps\\desktop"]
 
 [tool.coverage.report]
 show_missing = true

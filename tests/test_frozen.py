@@ -59,34 +59,19 @@ class EntryTests(unittest.TestCase):
         """``-P`` alone is not the host."""
         with mock.patch("dasha.__main__.main", return_value=2) as dasha:
             self.assertEqual(self.entry.main(["-P", "notepad"]), 2)
-        dasha.assert_called_once_with(["-P", "notepad"], desktop=False)
+        dasha.assert_called_once_with(["-P", "notepad"])
 
     def test_anything_else_is_dasha(self) -> None:
         """Anything else is the dasha command line."""
         with mock.patch("dasha.__main__.main", return_value=0) as dasha:
             self.assertEqual(self.entry.main(["notepad", "--monochrome"]), 0)
-        dasha.assert_called_once_with(["notepad", "--monochrome"], desktop=False)
-
-    def test_dasha_desktop_by_name(self) -> None:
-        """A copy named dasha-desktop is dasha-desktop."""
-        for program, desktop in (
-            ("C:/Programs/Dasha-Desktop.exe", True),
-            ("/usr/local/bin/dasha-desktop", True),
-            ("/usr/local/bin/dasha", False),
-            ("C:/Programs/dasha-desk.exe", False),
-        ):
-            with (
-                self.subTest(program=program),
-                mock.patch("dasha.__main__.main", return_value=0) as dasha,
-            ):
-                self.assertEqual(self.entry.main(["notepad"], program), 0)
-                dasha.assert_called_once_with(["notepad"], desktop=desktop)
+        dasha.assert_called_once_with(["notepad", "--monochrome"])
 
     def test_other_modules_are_not_run(self) -> None:
         """Other modules are not run."""
         with mock.patch("dasha.__main__.main", return_value=2) as dasha:
             self.assertEqual(self.entry.main(["-m", "venv", "x"]), 2)
-        dasha.assert_called_once_with(["-m", "venv", "x"], desktop=False)
+        dasha.assert_called_once_with(["-m", "venv", "x"])
 
 
 if __name__ == "__main__":

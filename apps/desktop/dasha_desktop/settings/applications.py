@@ -8,19 +8,27 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from dasha import install, receipts, registry
-from dasha.browse import BrowseDialog
 from dasha.dialog import Dialog, confirm, question
 from dasha.filedialog import FileDialog
 from dasha.menu import Menu, MenuItem, separator
 from dasha.shortcuts import Shortcuts
-from dasha.registry import AppEntry, ManifestError, is_script, slug, venv_python
-from dasha.rundialog import RunDialog
+from dasha.registry import (
+    DESKTOP_ID,
+    AppEntry,
+    ManifestError,
+    is_script,
+    slug,
+    venv_python,
+)
 from dasha.widgets import Button, CheckBoxes, Column, Label, Table, TextBox, Widget
 from dasha.widgets.tabs import TabPage
-from dasha.settings.cataloguelist import CataloguesDialog
+
+from dasha_desktop.browse import BrowseDialog
+from dasha_desktop.rundialog import RunDialog
+from dasha_desktop.settings.cataloguelist import CataloguesDialog
 
 if TYPE_CHECKING:
-    from dasha.settings import ConfigurationDialog
+    from dasha_desktop.settings import ConfigurationDialog
 
 
 class InstallDialog(RunDialog):
@@ -333,7 +341,10 @@ class ApplicationsPage:  # pylint: disable=too-few-public-methods
     def refresh(self) -> None:
         """Show the applications installed now."""
         entries, _ = registry.load_manifests(registry.MANIFEST_FOLDER)
-        self.entries = sorted(entries, key=lambda entry: entry.id)
+        self.entries = sorted(
+            (entry for entry in entries if entry.id != DESKTOP_ID),
+            key=lambda entry: entry.id,
+        )
         self.table.set_rows(
             [entry.id, entry.name, entry.group, entry.target] for entry in self.entries
         )
@@ -344,11 +355,11 @@ class ApplicationsPage:  # pylint: disable=too-few-public-methods
         if self.dialog.ask(dialog) != "ok" or dialog.entry is None:
             return
         entry = dialog.entry
-        if registry.reserved_id_problem(entry.id):
+        if entry.id == DESKTOP_ID:
             self.dialog.problem(
                 "Install",
-                f'Its id would be "{entry.id}", which dasha\n'
-                "keeps for the desktop. Give it another name.",
+                f'Its id would be "{entry.id}", which is\n'
+                "Dasha Desktop's own. Give it another name.",
             )
             return
         path = registry.MANIFEST_FOLDER / f"{entry.id}.toml"

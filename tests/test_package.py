@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import dasha
 from dasha.__main__ import main
-from tests.support import ROOT, isolated_home
+from tests.support import ROOT, isolated_home, run_desktop
 
 
 class PackageTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class PackageTests(unittest.TestCase):
             patch("sys.stdout", StringIO()),
             redirect_stderr(StringIO()) as err,
         ):
-            self.assertEqual(main(["desktop"]), 1)
+            self.assertEqual(run_desktop([]), 1)
         self.assertIn("interactive terminal", err.getvalue())
 
     def test_version_flag_prints_version(self) -> None:

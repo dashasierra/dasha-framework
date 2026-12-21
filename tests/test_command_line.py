@@ -12,22 +12,27 @@ from unittest import mock
 
 from dasha import registry, style, theme
 from dasha.__main__ import (
-    _desktop,
     _parse_arguments,
+    _prepare_manager,
     _report_unsaid,
     _startup,
-    desktop_main,
     main,
 )
 from dasha.hosting import AppServer
 from dasha.manager import PresentationManager
 from dasha.registry import AppEntry, write_manifest
 from tests.hosted_apps import Hangs, Hello
-from tests.support import isolated_home, started, started_desktop
+from tests.support import (
+    StubDesktop,
+    isolated_home,
+    run_desktop,
+    started,
+    started_desktop,
+)
 
 
 class CommandLineTests(unittest.TestCase):
-    """``dasha APP ...``, ``dasha desktop [APP ...]`` and ``dasha-desktop``."""
+    """``dasha APP ...`` and ``dasha desktop [APP ...]``."""
 
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
@@ -54,7 +59,7 @@ class CommandLineTests(unittest.TestCase):
 
     def test_nothing_comes_with_dasha(self) -> None:
         """Nothing comes installed."""
-        manager = _desktop(None, [], processes=False)
+        manager = _prepare_manager(None, [], processes=False, desktop=StubDesktop)
         self.assertEqual(manager.windows, ())
         self.assertEqual(self.offered(manager), ["(None installed)"])
         self.assertFalse(manager.applications_menu.items[0].is_available)
@@ -62,21 +67,22 @@ class CommandLineTests(unittest.TestCase):
     def test_installed_apps_offered(self) -> None:
         """Every installed application is in the menu."""
         self.install(AppEntry.of(Hello), AppEntry.of(Hangs))
-        manager = _desktop(None, [], processes=False)
+        manager = _prepare_manager(None, [], processes=False, desktop=StubDesktop)
         self.assertEqual(self.offered(manager), ["&Hangs", "&Hello"])
 
     def test_named_apps_start(self) -> None:
         """Named applications start."""
         entries = {"hello": AppEntry.of(Hello), "hangs": AppEntry.of(Hangs)}
-        manager = _desktop(None, ["hello", "hangs"], processes=False, entries=entries)
+        manager = _prepare_manager(
+            None, ["hello", "hangs"], processes=False, entries=entries,
+            desktop=StubDesktop,
+        )  # fmt: skip
         self.assertEqual([type(app) for app in manager.applications], [Hello, Hangs])
 
     def test_named_apps_run_alone(self) -> None:
         """``dasha hello`` runs Hello alone."""
         entries = {"hello": AppEntry.of(Hello), "hangs": AppEntry.of(Hangs)}
-        manager = _desktop(
-            None, ["hello"], processes=False, entries=entries, alone=True
-        )
+        manager = _prepare_manager(None, ["hello"], processes=False, entries=entries)
         self.assertFalse(manager.show_system_menu)
         self.assertNotIn(manager.system_menu, manager.bar_menus())
         self.assertEqual(
@@ -85,14 +91,14 @@ class CommandLineTests(unittest.TestCase):
         manager._running = True  # pylint: disable=protected-access
         manager.applications[0].quit()
         self.assertFalse(manager.is_running)
-        several = _desktop(
-            None, ["hello", "hangs"], processes=False, entries=entries, alone=True
+        several = _prepare_manager(
+            None, ["hello", "hangs"], processes=False, entries=entries
         )
         self.assertEqual(several.exit_message, "Close Hello and Hangs?")
 
     def test_the_desktop_has_its_menu(self) -> None:
-        """``dasha`` alone is the desktop, with its system menu."""
-        manager = _desktop(None, [], processes=False)
+        """The desktop has its system menu."""
+        manager = _prepare_manager(None, [], processes=False, desktop=StubDesktop)
         self.assertTrue(manager.show_system_menu)
         self.assertFalse(manager.quit_when_empty)
 
@@ -112,14 +118,14 @@ class CommandLineTests(unittest.TestCase):
             with self.subTest(given=given):
                 found = _startup([given])
                 assert found is not None
-                self.assertEqual(found[1], [expected])
+                self.assertEqual(found.names, [expected])
         self.install(replace(AppEntry.of(Hello), id="git", name="Other"))
         found = _startup(["git"])
         assert found is not None
-        self.assertEqual(found[1], ["git"])  # the id, not dasha-github's name
-        found = _startup(["Git"], desktop=True)
+        self.assertEqual(found.names, ["git"])  # the id, not dasha-github's name
+        found = _startup(["Git"], desktop=True, desktop_class=StubDesktop)
         assert found is not None
-        self.assertEqual(found[1], ["git"])  # the id in another case
+        self.assertEqual(found.names, ["git"])  # the id in another case
 
     def test_a_name_too_many_have(self) -> None:
         """An ambiguous name is refused."""
@@ -135,7 +141,7 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("by its id", err.getvalue())
         found = _startup(["git-two"])
         assert found is not None
-        self.assertEqual(found[1], ["git-two"])
+        self.assertEqual(found.names, ["git-two"])
 
     def test_named_and_autostart_once(self) -> None:
         """An application named by name, and also autostart's, starts once."""
@@ -144,9 +150,13 @@ class CommandLineTests(unittest.TestCase):
             settings = Path(folder) / "settings.toml"
             settings.write_text('autostart = ["hangs"]\n', encoding="utf-8")
             with mock.patch.object(registry, "SETTINGS_PATH", settings):
-                found = _startup([AppEntry.of(Hangs).name, "Hello"], desktop=True)
+                found = _startup(
+                    [AppEntry.of(Hangs).name, "Hello"],
+                    desktop=True,
+                    desktop_class=StubDesktop,
+                )
         assert found is not None
-        self.assertEqual(found[1], ["hangs", "hello"])
+        self.assertEqual(found.names, ["hangs", "hello"])
 
     def test_named_apps_leave_out_autostart(self) -> None:
         """Named applications leave out autostart."""
@@ -156,15 +166,17 @@ class CommandLineTests(unittest.TestCase):
             settings.write_text('autostart = ["hangs"]\n', encoding="utf-8")
             with mock.patch.object(registry, "SETTINGS_PATH", settings):
                 named = _startup(["hello"])
-                desktop = _startup([], desktop=True)
-                both = _startup(["hello", "hangs"], desktop=True)
+                desktop = _startup([], desktop=True, desktop_class=StubDesktop)
+                both = _startup(
+                    ["hello", "hangs"], desktop=True, desktop_class=StubDesktop
+                )
         assert named is not None and desktop is not None and both is not None
-        self.assertEqual((named[1], desktop[1]), (["hello"], ["hangs"]))
-        self.assertEqual(both[1], ["hangs", "hello"])
+        self.assertEqual((named.names, desktop.names), (["hello"], ["hangs"]))
+        self.assertEqual(both.names, ["hangs", "hello"])
 
     def test_what_it_could_not_say(self) -> None:
         """Unshown messages are printed."""
-        manager = _desktop(None, [], processes=False)
+        manager = _prepare_manager(None, [], processes=False, desktop=StubDesktop)
         server = AppServer(manager)
         self.addCleanup(server.stop_all, 0)
         manager.server = server
@@ -225,19 +237,18 @@ class CommandLineTests(unittest.TestCase):
             self.assertIn("arguments are required: APP (desktop", err.getvalue())
 
     def test_desktop_or_alone(self) -> None:
-        """Desktop or alone."""
-        cases: tuple[tuple[list[str], bool, tuple[bool, list[str]]], ...] = (
-            (["notepad"], False, (False, ["notepad"])),
-            (["notepad", "demo"], False, (False, ["notepad", "demo"])),
-            (["desktop"], False, (True, [])),
-            (["desktop", "-m", "notepad", "demo"], False, (True, ["notepad", "demo"])),
-            ([], True, (True, [])),
-            (["notepad", "-m", "demo"], True, (True, ["notepad", "demo"])),
-            (["desktop", "notepad"], True, (True, ["notepad"])),
+        """``desktop`` first means the desktop."""
+        cases: tuple[tuple[list[str], tuple[bool, list[str]]], ...] = (
+            (["notepad"], (False, ["notepad"])),
+            (["notepad", "demo"], (False, ["notepad", "demo"])),
+            (["notepad", "desktop"], (False, ["notepad", "desktop"])),
+            (["desktop"], (True, [])),
+            (["Desktop", "notepad"], (True, ["notepad"])),
+            (["desktop", "-m", "notepad", "demo"], (True, ["notepad", "demo"])),
         )
-        for arguments, desktop, expected in cases:
-            with self.subTest(arguments=arguments, dasha_desktop=desktop):
-                args = _parse_arguments(arguments, desktop=desktop)
+        for arguments, expected in cases:
+            with self.subTest(arguments=arguments):
+                args = _parse_arguments(arguments)
                 self.assertEqual((args.desktop, args.apps), expected)
 
     def test_what_needs_no_application(self) -> None:
@@ -247,22 +258,54 @@ class CommandLineTests(unittest.TestCase):
                 self.assertFalse(_parse_arguments(arguments).apps)
         self.assertFalse(_parse_arguments(["--init-theme", "Sea"]).desktop)
 
-    def test_dasha_desktop(self) -> None:
-        """``dasha-desktop`` starts the desktop."""
+    def test_desktop_or_alone_started(self) -> None:
+        """``dasha desktop`` runs the desktop; ``dasha APP`` runs APP alone."""
         isolated_home(self)
         self.install(AppEntry.of(Hello))
-        runs = (
-            started(desktop_main, ["hello"]),
-            started(main, ["desktop", "hello"]),
-            started(main, ["hello"]),
-        )
+        runs = (started_desktop("hello"), started(main, ["hello"]))
         calls = [
-            (code, desktop.call_args.args[1], desktop.call_args.kwargs["alone"])
-            for code, desktop, _ in runs
+            (code, prepare.call_args.args[1], prepare.call_args.kwargs["desktop"])
+            for code, prepare, _ in runs
         ]
-        self.assertEqual(
-            calls, [(0, ["hello"], False), (0, ["hello"], False), (0, ["hello"], True)]
+        self.assertEqual(calls, [(0, ["hello"], StubDesktop), (0, ["hello"], None)])
+
+    def test_the_desktop_is_not_installed(self) -> None:
+        """``dasha desktop`` says how to install it."""
+        isolated_home(self)
+        code, prepare, err = started(main, ["desktop"])
+        self.assertEqual(code, 1)
+        prepare.assert_not_called()
+        self.assertIn("Dasha Desktop is not installed", err)
+        self.assertIn("dasha get-app desktop", err)
+
+    def test_the_installed_desktop(self) -> None:
+        """The application installed as ``desktop`` is the desktop."""
+        isolated_home(self)
+        self.install(
+            AppEntry("desktop", "Stub Desktop", "tests.support:StubDesktop"),
+            AppEntry.of(Hello),
         )
+        code, prepare, _ = started(main, ["desktop", "hello"])
+        self.assertEqual(code, 0)
+        self.assertIs(prepare.call_args.kwargs["desktop"], StubDesktop)
+        self.assertEqual(list(prepare.call_args.kwargs["entries"]), ["hello"])
+
+    def test_a_desktop_that_cannot_run(self) -> None:
+        """The command line says why."""
+        isolated_home(self)
+        good = AppEntry("desktop", "Stub Desktop", "tests.support:StubDesktop")
+        for entry, words in (
+            (replace(good, venv="/venv"), "virtual environment"),
+            (replace(good, target="tests.hosted_apps:Hello"), "is not a desktop"),
+            (replace(good, target="missing_module_xyz:App"), "ModuleNotFoundError"),
+        ):
+            with self.subTest(words=words):
+                write_manifest(entry, registry.MANIFEST_FOLDER)
+                code, prepare, err = started(main, ["desktop"])
+                self.assertEqual(code, 1)
+                prepare.assert_not_called()
+                self.assertIn("the desktop could not be started", err)
+                self.assertIn(words, err)
 
     def test_unknown_app(self) -> None:
         """An unknown name is reported."""
@@ -337,7 +380,7 @@ class ProblemTests(unittest.TestCase):
             mock.patch.object(sys, "stdout", terminal),
             redirect_stderr(errors),
         ):
-            code = main(["desktop"])
+            code = run_desktop([])
         self.assertEqual(code, 1)
         self.assertIn("no console", errors.getvalue())
 
@@ -350,7 +393,9 @@ class ProblemTests(unittest.TestCase):
     def test_files_given_are_the_desktops(self) -> None:
         """The shortcuts and colours files given are the ones Settings uses."""
         paths = (Path("keys.json"), Path("colours.json"))
-        manager = _desktop(None, [], processes=False, entries={}, paths=paths)
+        manager = _prepare_manager(
+            None, [], processes=False, entries={}, paths=paths, desktop=StubDesktop
+        )
         self.assertEqual((manager.shortcuts_path, manager.colours_path), paths)
 
 

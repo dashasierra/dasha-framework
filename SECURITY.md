@@ -18,7 +18,8 @@ Only the latest release receives security fixes.
 ## What counts as a vulnerability
 
 Dasha Framework handles data that may come from untrusted sources. A flaw in how
-it handles any of the following is treated as a security problem:
+it handles any of the following is treated as a security problem, and the
+same goes for Dasha Desktop (`apps/desktop/`):
 
 - **Terminal input**: escape sequences, pasted text and mouse reports.
 - **Text it displays**: file names, file contents and window titles. None
@@ -32,7 +33,7 @@ it handles any of the following is treated as a security problem:
   is run from.
 - **Settings files** in `~/.dasha/`, and application manifests.
 - **Installing from a catalogue** (`dasha get-app`, `dasha update-apps`,
-  and Browse... in Settings): the fetching of an index and of files (only
+  and Browse... in Dasha Desktop): the fetching of an index and of files (only
   HTTPS, apart from `http` to this computer; no redirect to an address that
   would not be fetched itself; limits on size and time), the checking of an
   entry (text that could send commands to the terminal, pins that do not name
@@ -42,7 +43,7 @@ it handles any of the following is treated as a security problem:
   or that is not in your list.
 
 Running an application or script that you chose to run, whether with
-Run..., `dasha install-app` or the command line, runs that program's
+Dasha Desktop's Run..., `dasha install-app` or the command line, runs that program's
 code, just as running any other program does. That is not a vulnerability
 in itself. Nor is the code of an application that you installed from a
 catalogue that you added: whoever runs a catalogue chooses what is in it, so

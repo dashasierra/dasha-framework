@@ -247,7 +247,7 @@ def _environment(
 def _keeping_edits(
     app: AppEntry, previous: Receipt | None
 ) -> tuple[AppEntry, tuple[str, ...]]:
-    """What the user changed in Configuration, kept over what the catalogue says.
+    """What the user changed once installed, kept over what the catalogue says.
 
     :param app: The entry that the catalogue gives.
     :param previous: What an earlier install left, if anything.
@@ -665,7 +665,7 @@ def get(argv: Sequence[str]) -> int:
     except StoreError as error:
         return _fail(str(error))
     say(f"Installed {entry.name} {entry.version} as {entry.id}")
-    say(f"Start it from the Applications menu, or with: dasha {entry.id}")
+    say(install.how_to_start(entry.id))
     return 0
 
 

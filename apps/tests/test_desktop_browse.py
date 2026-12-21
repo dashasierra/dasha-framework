@@ -1,8 +1,9 @@
-"""Tests for browsing the catalogue."""
+"""Tests for Dasha Desktop's Browse dialog."""
 
-# The dialog runs other dialogs (questions) through its desktop, so these
-# tests answer them from a script.
+# dasha_desktop is found only once tests.desktop_support has added its folder.
+# pylint: disable=wrong-import-order
 # pylint: disable=protected-access
+# pylint: disable=too-many-lines
 
 import time
 import unittest
@@ -10,36 +11,30 @@ from collections.abc import Callable
 from typing import Any, cast
 from unittest import mock
 
-from dasha import appstore, browse, catalogue, catalogues, receipts, registry
-from dasha.browse import BrowseDialog
+from dasha import appstore, catalogue, catalogues, install, receipts, registry
 from dasha.catalogue import Catalogue, CatalogueEntry
-from dasha.manager import PresentationManager
-from dasha.settings import ConfigurationDialog
 from dasha.style import BLACK, BRIGHT_GREEN, Style
 from dasha.terminal import Terminal
-from dasha.widgets import TextArea, Button
-from tests.test_appstore import COMMIT, Store, make_entry
-from tests.test_manager import FakeTerminal
-from tests.test_settings import Answering, answered, press
+from dasha.widgets import Button, TextArea
 
+from tests.desktop_support import (
+    COMMIT,
+    FRIENDS,
+    Answering,
+    Browsing,
+    FakeTerminal,
+    Fits,
+    Store,
+    answered,
+    make_entry,
+    press,
+    sync,
+)
 
-def sync(
-    manager: PresentationManager,
-    work: Callable[[], object],
-    done: Callable[[Any], None],
-) -> None:
-    """Run work at once, instead of in a thread.
-
-    :param manager: The desktop.
-    :param work: The work.
-    :param done: Called with what it returned, or raised.
-    """
-    del manager
-    try:
-        result = work()
-    except Exception as error:  # pylint: disable=broad-exception-caught
-        result = error
-    done(result)
+from dasha_desktop.manager import DesktopManager
+from dasha_desktop import browse
+from dasha_desktop.browse import BrowseDialog
+from dasha_desktop.settings import ConfigurationDialog
 
 
 def ignore(text: str) -> None:
@@ -48,51 +43,6 @@ def ignore(text: str) -> None:
     :param text: What is said.
     """
     del text
-
-
-class Browsing(Store):
-    """A dialog on a fake catalogue, working at once."""
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.desktop = Answering()
-        self.desktop.handle_resize(80, 24)
-        self.entries = [
-            make_entry(id="editor", name="Editor", summary="Edits text", tags=["text"]),
-            make_entry("pypi", id="stats", name="Stats", summary="Counts words"),
-            make_entry(
-                "pypi", id="old", name="Old", summary="Too new", min_python="99"
-            ),
-        ]
-        self.installed: list[str] = []
-
-    def dialog(self, **options: Any) -> BrowseDialog:
-        """Open the dialog.
-
-        :param options: Options for it.
-        """
-        return BrowseDialog(
-            self.desktop, spawn=sync, on_installed=self.installed.append, **options
-        )
-
-    def choose(self, dialog: BrowseDialog, app_id: str) -> None:
-        """Choose an application in the list.
-
-        :param dialog: The dialog.
-        :param app_id: Its id.
-        """
-        for number, offer in enumerate(dialog.shown):
-            if offer.entry.id == app_id:
-                dialog.table.move_to(dialog.table.order.index(number))
-                return
-        self.fail(f"{app_id} is not listed")
-
-    def rows(self, dialog: BrowseDialog) -> list[list[str]]:
-        """The rows of the list, as shown.
-
-        :param dialog: The dialog.
-        """
-        return [dialog.table.data[index] for index in dialog.table.order]
 
 
 class ListingTests(Browsing):
@@ -390,7 +340,7 @@ class InstallingTests(Browsing):
         dialog = self.dialog()
         said: list[str] = []
 
-        def install(entry: CatalogueEntry, **options: Any) -> None:
+        def slowly(entry: CatalogueEntry, **options: Any) -> None:
             del entry
             options["progress"]("Downloading it ...")
             self.desktop._running = True  # so the desktop runs what was queued
@@ -398,7 +348,7 @@ class InstallingTests(Browsing):
             said.append(dialog.state.text)
             raise appstore.StoreError("stopped")
 
-        with mock.patch.object(appstore, "install_entry", side_effect=install):
+        with mock.patch.object(appstore, "install_entry", side_effect=slowly):
             self.press_get(dialog, "editor", answered("ok"))
         self.assertEqual(said, ["Downloading it ..."])
 
@@ -468,7 +418,7 @@ class ThreadTests(unittest.TestCase):
 
         :param work: The work.
         """
-        manager = PresentationManager()
+        manager = DesktopManager()
         manager._running = True
         done: list[object] = []
         browse.in_background(manager, work, done.append)
@@ -490,7 +440,7 @@ class ThreadTests(unittest.TestCase):
         self.assertIsInstance(found[0], ZeroDivisionError)
 
 
-class FromConfiguration(Store):
+class BrowseFromConfiguration(Store):
     """Browse... on the Applications page."""
 
     def setUp(self) -> None:
@@ -541,7 +491,7 @@ class WhileModalTests(Store):
 
     def test_the_catalogue_arrives_from_a_thread(self) -> None:
         """Fetched in a real thread, shown in the open dialog."""
-        manager = PresentationManager()
+        manager = DesktopManager()
         dialog = BrowseDialog(manager)
 
         class Waiting(FakeTerminal):
@@ -624,3 +574,182 @@ class BrowseGapTests(Browsing):
         dialog.on_installed = None
         dialog._installed(self.entries[0], object())
         self.assertEqual(dialog.busy, "")
+
+
+class Many(Browsing):
+    """Two catalogues that both have an editor."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        catalogues.add("friends", FRIENDS)
+        self.main = catalogue.DEFAULT_URL
+        self.by_url[self.main] = [
+            make_entry(id="editor", name="Editor", summary="Edits text"),
+            make_entry(id="stats", name="Stats", summary="Counts words"),
+        ]
+        self.by_url[FRIENDS] = [
+            make_entry(
+                id="editor", name="Editor", summary="Edits, our way", version="2.0.0"
+            ),
+            make_entry(id="notes", name="Notes", summary="Jots things down"),
+        ]
+
+
+class BrowsingMany(Many):
+    """The Browse dialog, with two catalogues."""
+
+    def dialog_of_both(self, **options: Any) -> BrowseDialog:
+        """Open the dialog on every catalogue.
+
+        :param options: Options for it.
+        """
+        return self.dialog(**options)
+
+    def test_both_are_listed_with_where_from(self) -> None:
+        """A column says which."""
+        dialog = self.dialog_of_both()
+        rows = self.rows(dialog)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(
+            sorted((row[0], row[3]) for row in rows),
+            [
+                ("Editor", "dasha"),
+                ("Editor", "friends"),
+                ("Notes", "friends"),
+                ("Stats", "dasha"),
+            ],
+        )
+        self.assertEqual(dialog.state.text, "4 applications")
+        self.assertEqual(len(dialog.table.table_columns), 5)
+
+    def test_one_catalogue_has_no_column(self) -> None:
+        """It was not needed."""
+        dialog = self.dialog(locations=[catalogues.MAIN])
+        self.assertEqual(len(dialog.table.table_columns), 4)
+        self.assertEqual(len(self.rows(dialog)), 2)
+
+    def test_the_details_name_the_catalogue(self) -> None:
+        """Whose application it is."""
+        dialog = self.dialog_of_both()
+        self.choose_from(dialog, "notes", "friends")
+        self.assertIn("In the catalogue: friends", dialog.details.text)
+
+    def choose_from(self, dialog: BrowseDialog, app_id: str, name: str) -> None:
+        """Choose an application from a catalogue.
+
+        :param dialog: The dialog.
+        :param app_id: Its id.
+        :param name: The catalogue's name.
+        """
+        for number, offer in enumerate(dialog.shown):
+            if (offer.entry.id, offer.name) == (app_id, name):
+                dialog.table.move_to(dialog.table.order.index(number))
+                return
+        self.fail(f"{app_id} from {name} is not listed")
+
+    def test_installing_from_the_one_chosen(self) -> None:
+        """The receipt has that catalogue's address."""
+        dialog = self.dialog_of_both()
+        self.choose_from(dialog, "editor", "friends")
+        self.desktop.answers = [answered("ok")]
+        press(dialog, "get")
+        found = receipts.read_receipt("editor")
+        assert found is not None
+        self.assertEqual((found.catalogue, found.version), (FRIENDS, "2.0.0"))
+
+    def test_the_other_catalogues_application_is_in_use(self) -> None:
+        """Its id is taken, and getting it replaces."""
+        self.command("get-app", "editor", "--catalogue", "dasha", "--yes")
+        dialog = self.dialog_of_both()
+        states = {(row[0], row[3]): row[2] for row in self.rows(dialog)}
+        self.assertEqual(states[("Editor", "dasha")], "Got it")
+        self.assertEqual(states[("Editor", "friends")], "In use")
+        self.choose_from(dialog, "editor", "friends")
+        self.assertEqual(dialog.act_button.label, "Re&place")
+        asked: list[str] = []
+
+        def look(question: Any) -> str:
+            asked.append(
+                "\n".join(w.text for w in question.widgets if hasattr(w, "text"))
+            )
+            return "ok"
+
+        self.desktop.answers = [look]
+        press(dialog, "get")
+        self.assertIn("It replaces editor, installed from another catalogue.", asked[0])
+        self.assertIn("Replace Editor?", asked[0])
+        found = receipts.read_receipt("editor")
+        assert found is not None
+        self.assertEqual(found.catalogue, FRIENDS)
+
+    def test_one_that_cannot_be_fetched(self) -> None:
+        """The rest are listed, and the trouble is said."""
+        self.broken[FRIENDS] = "offline"
+        dialog = self.dialog_of_both()
+        self.assertTrue(dialog.loaded)
+        self.assertEqual(len(self.rows(dialog)), 2)
+        self.assertEqual(dialog.state.text, "1 of 2 catalogues failed")
+        self.assertEqual(dialog.trouble, "friends: offline")
+
+    def test_none_can_be_fetched(self) -> None:
+        """Why, for each, in the details."""
+        self.broken[FRIENDS] = "offline"
+        self.broken[self.main] = "gone"
+        dialog = self.dialog_of_both()
+        self.assertFalse(dialog.loaded)
+        self.assertEqual(self.rows(dialog), [])
+        self.assertIn("dasha: gone", dialog.details.text)
+        self.assertIn("friends: offline", dialog.details.text)
+        self.assertEqual(dialog.state.text, "2 of 2 catalogues failed")
+
+    def test_the_catalogues_in_use_are_the_ones_added(self) -> None:
+        """Without a choice, it uses the list."""
+        dialog = self.dialog_of_both()
+        self.assertEqual([one.name for one in dialog.locations], ["dasha", "friends"])
+        catalogues.remove("friends")
+        self.assertEqual([one.name for one in self.dialog().locations], ["dasha"])
+
+
+NEW = (3, 15, 0)
+
+
+OLD = (3, 12, 1)
+
+
+class BrowsePythonTests(Browsing):
+    """The Browse dialog uses it."""
+
+    def test_unusable_follows_the_python_that_makes_environments(self) -> None:
+        """An application that its Python is too old for is Unusable."""
+        self.entries = [make_entry("pypi", id="stats", name="Stats", min_python="3.14")]
+        self.python_version = OLD
+        dialog = self.dialog()
+        self.assertEqual(self.rows(dialog)[0][2], "Unusable")
+        self.assertTrue(dialog.pythons.problem(dialog.shown[0].entry))
+        self.python_version = NEW
+        self.assertEqual(self.rows(self.dialog())[0][2], "")
+
+    def test_it_is_asked_in_the_background(self) -> None:
+        """Not by the screen's own thread: the work asks it first."""
+        asked: list[str] = []
+
+        def ask(command: list[str]) -> tuple[int, ...]:
+            asked.append(command[0])
+            return NEW
+
+        self.patch_call(install, "python_version", side_effect=ask)
+        dialog = self.dialog()
+        self.assertEqual(asked, ["python"])
+        self.assertTrue(dialog.loaded)
+
+
+class BrowseFitTests(Browsing, Fits):
+    """The Browse dialog."""
+
+    def test_browse(self) -> None:
+        """Fits its frame."""
+        self.assert_fits(self.dialog())
+
+
+if __name__ == "__main__":
+    unittest.main()

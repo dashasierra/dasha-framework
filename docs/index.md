@@ -1,14 +1,14 @@
 # Dasha Framework
 
-Dasha Framework is a text-mode desktop and application framework for local and
+Dasha Framework is a text-mode application framework for local and
 SSH terminals. It provides overlapping windows, menus, dialog boxes and a
 full set of widgets, all drawn with code page 437 characters. It is written
 in pure Python with **no third-party dependencies**: everything is built on
 the standard library, using `termios` (on Linux and macOS) and `ctypes` (on
 Windows) to talk to the terminal directly.
 
-Applications can run on the Dasha Desktop, each in its own process, or
-on their own in a terminal.
+Applications run on their own in a terminal, or side by side on Dasha
+Desktop, an application installed separately, each in its own process.
 
 This documentation is for developers building applications with Dasha
 Framework. Start with the [tutorial](tutorial.md), which builds a text
@@ -24,18 +24,22 @@ Install it into your project's environment:
 python -m pip install dasha-framework
 ```
 
-Then start the desktop:
+`dasha notepad` runs an installed application on its own. For a desktop to
+run several on, install Dasha Desktop from the catalogue, then start it:
+
+```bash
+dasha get-app desktop
+```
 
 ```bash
 dasha desktop
 ```
 
-(`dasha-desktop` is the same.) `dasha notepad` would run an installed application
-on its own instead, and `dasha-desktop notepad` starts the desktop with it.
+`dasha desktop notepad` starts the desktop with Notepad on it.
 
 Applications that other people have written can be found and installed from
 [the catalogue](catalogue.md), with `dasha search-apps` and `dasha get-app`, or
-Config... → Applications → Browse... on the desktop.
+Config... → Applications → Browse... on Dasha Desktop.
 
 ## Writing an application
 
@@ -72,7 +76,7 @@ if __name__ == "__main__":
     raise SystemExit(Hello().run())
 ```
 
-Once installed, the same class also runs on the desktop:
+Once installed, the same class also runs on Dasha Desktop:
 
 ```bash
 dasha install-app hello.py

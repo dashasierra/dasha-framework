@@ -18,7 +18,7 @@ From a command prompt:
 dasha install-app path/to/app.py
 ```
 
-It then appears in the Applications menu, and can be started with `dasha` and its id or its name, in any case: on its own (`dasha notepad`, or `dasha Notepad`), or on the desktop (`dasha-desktop notepad`, or `dasha desktop notepad`). No application can have the id `desktop`. `dasha list-apps` lists what is installed. The [Applications page of Configuration](configuration.md#applications) manages them too.
+It then appears in the Applications menu, and can be started with `dasha` and its id or its name, in any case: on its own (`dasha notepad`, or `dasha Notepad`), or on the desktop (`dasha desktop notepad`). The id `desktop` is Dasha Desktop's own. `dasha list-apps` lists what is installed. The [Applications page of Configuration](configuration.md#applications) manages them too.
 
 ## Changing an installed application
 

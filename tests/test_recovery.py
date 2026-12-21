@@ -100,7 +100,7 @@ class SurvivingTests(Desktop):
         self.assertIn("RuntimeError: boom", self.log_text())
         self.assertIn("handle_key", self.log_text())
         output = terminal.output.getvalue()
-        assert_lines_shown(self, "Something went wrong in Dasha Desktop, but", output)
+        assert_lines_shown(self, "Something went wrong in Dasha Framework, but", output)
         assert_lines_shown(self, f"The details are in {recovery.log_path.name}", output)
 
     def test_put_aside(self) -> None:

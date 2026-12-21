@@ -14,13 +14,12 @@ from dasha.hosting import AppHost
 from dasha.manager import PresentationManager
 from dasha.protocol import Message, encode_style
 from dasha.remote import RemoteWindow
-from dasha.settings import KeyDialog
 from dasha.shortcuts import DEFAULTS, Shortcuts
 from dasha.style import BLUE, Style
 from dasha.terminal import Terminal, ansi
 from dasha.window import Window
 from dasha.shell import SUSPENDED_VARIABLE
-from tests.support import isolated_home, pipe, serving, started_desktop
+from tests.support import KeyTaker, isolated_home, pipe, serving, started_desktop
 from tests.test_hosting import drain
 
 ALT_F12 = "\x1b[24;3~"
@@ -213,7 +212,7 @@ class KeyAndMenuTests(unittest.TestCase):
         with patch.object(self.manager, "command_prompt") as command_prompt:
             self.manager.handle_event("alt+f12")
             self.manager.handle_modal_event(information("Note", "Hello"), "alt+f12")
-            asking = KeyDialog("exit")
+            asking = KeyTaker()
             self.manager.handle_modal_event(asking, "alt+f12")
         self.assertEqual(command_prompt.call_count, 2)
         self.assertEqual(asking.key, "alt+f12")

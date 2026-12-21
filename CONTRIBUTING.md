@@ -26,7 +26,7 @@ conventions. In short:
   "-ise" rather than "-ize": on screen (Maximise), in the documentation, and
   in the code (`maximise`).
 - **Tests** go in `tests/` for Dasha Framework itself and in `apps/tests/` for
-  the example applications. Every change should come with tests that would
+  the applications in `apps/`, Dasha Desktop included. Every change should come with tests that would
   have caught the problem it fixes.
 - **Before opening a pull request**, run black, pylint, mypy and the tests
   (see the contributing guide). Each pull request runs them all (the lint,

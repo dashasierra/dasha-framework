@@ -1,4 +1,4 @@
-"""The presentation manager: desktop, bars and windows."""
+"""The presentation manager: background, bars and windows."""
 
 # pylint: disable=too-many-lines
 
@@ -17,8 +17,6 @@ from dasha.animation import WindowAnimation, frame_parts
 from dasha.application import Application
 from dasha.recovery import GuardedTerminal, Recovery, TerminalFailed
 from dasha.registry import AppEntry, slug
-from dasha.rundialog import RunDialog
-from dasha.settings import ConfigurationDialog
 from dasha.canvas import Canvas, Rect
 from dasha.desktop import Desktop
 from dasha.dialog import (
@@ -39,7 +37,6 @@ from dasha.events import (
     read_events,
 )
 from dasha.help import (
-    DESKTOP_PAGES,
     HelpBook,
     HelpWindow,
     help_topic_of,
@@ -167,9 +164,9 @@ class PresentationManager:
 
     confirm_exit: bool = True
     """Whether quitting asks for confirmation."""
-    about_title: str = "About Dasha Desktop"
+    about_title: str = "About Dasha Framework"
     about_message: str = (
-        f"Dasha Desktop - v{__version__}\n"
+        f"Dasha Framework - v{__version__}\n"
         "\n"
         "https://github.com/dashasierra/dasha-framework"
     )
@@ -182,15 +179,15 @@ class PresentationManager:
     """Whether the system menu is shown."""
     exit_title: str = "Exit"
     exit_message: str = (
-        "Warning: Shutting down Dasha Desktop will\nclose all open applications."
+        "Warning: Shutting down Dasha Framework will\nclose all open applications."
     )
     exit_button: str = "&Shutdown"
     """The label of the exit dialog's OK button."""
-    exit_status: str = "Press Shutdown to close Dasha Desktop"
-    program_name: str = "Dasha Desktop"
+    exit_status: str = "Press Shutdown to close Dasha Framework"
+    program_name: str = "Dasha Framework"
     """The program's name in messages."""
     help_folder: Path | None = None
-    """Folder of the desktop's own help pages."""
+    """Folder of the manager's own help pages."""
 
     def __init__(
         self,
@@ -226,11 +223,6 @@ class PresentationManager:
         """The installed applications: the status bar's name pops it up."""
         # The menu popped up from the status bar's name, while it is up.
         self._status_menu: Menu | None = None
-        self._run_item = MenuItem(
-            "&Run...",
-            self.run_dialog,
-            status="Runs a Python script or module as an application, once",
-        )
         self._help_window: HelpWindow | None = None
         self._size = (80, 24)  # updated by handle_resize before the first frame
         # Whether _size is the screen's, not that guess: windows are only
@@ -256,7 +248,7 @@ class PresentationManager:
             "&Shutdown",
             self.request_exit,
             self.shortcuts.hint("exit"),
-            "Shuts Dasha Desktop down, closing every application",
+            f"Shuts {self.program_name} down, closing every application",
         )
         self._prompt_item = MenuItem(
             "&Prompt",
@@ -264,24 +256,19 @@ class PresentationManager:
             self.shortcuts.hint("command_prompt"),
             "Leaves for a command prompt; type exit to come back",
         )
-        self._contents_item: MenuItem | None = None
-        self._help_menu = Menu(
+        self.help_menu = Menu(
             "Help",
-            [MenuItem("&About", self.about_box, status="About Dasha Desktop")],
+            [MenuItem("&About", self.about_box, status=f"About {self.program_name}")],
         )
+        """The system menu's Help submenu."""
         self.system_menu = Menu(
             self.system_menu_title,
             [
-                MenuItem(
-                    "&Config...",
-                    self.configuration_dialog,
-                    status="Changes the colours, keys, desktop and applications",
-                ),
                 self._prompt_item,
                 MenuItem(
                     "&Help",
-                    submenu=self._help_menu,
-                    status="About Dasha Desktop, and how to use it",
+                    submenu=self.help_menu,
+                    status=f"About {self.program_name}, and how to use it",
                 ),
                 separator(),
                 self._shutdown_item,
@@ -296,11 +283,6 @@ class PresentationManager:
     shortcuts_path: Path = SHORTCUTS_PATH
     """The shortcuts file."""
 
-    def configuration_dialog(self) -> None:
-        """Show the Configuration dialog."""
-        if self.can_show_dialogs:
-            self.execute(ConfigurationDialog(self))
-
     def set_shortcuts(self, shortcuts: Shortcuts) -> None:
         """Use other keyboard shortcuts.
 
@@ -310,8 +292,6 @@ class PresentationManager:
         self.menu_bar.shortcuts = shortcuts
         self._shutdown_item.shortcut = shortcuts.hint("exit")
         self._prompt_item.shortcut = shortcuts.hint("command_prompt")
-        if self._contents_item is not None:
-            self._contents_item.shortcut = shortcuts.hint("help")
         for application in list(self._applications):
             application.shortcuts_changed()
         if self.server is not None:
@@ -335,7 +315,7 @@ class PresentationManager:
     theme_name: str | None = "default"
     """The current theme's name, or ``None``."""
     themes_folder: Path = theme.THEMES_FOLDER
-    """The folder holding the theme files that Config... offers."""
+    """The folder holding the theme files that can be chosen."""
     colours_path: Path | None = theme.DEFAULT_PATH
     """The colours file, or ``None``."""
     remember_theme: bool = False
@@ -677,12 +657,6 @@ class PresentationManager:
                 )
             ]
         self.applications_menu.items = items
-        menu = self.system_menu.items
-        if self._run_item not in menu:
-            config = next(
-                i for i, entry in enumerate(menu) if entry.label == "&Config..."
-            )
-            menu.insert(config + 1, self._run_item)
 
     def unregister(self, app_id: str) -> None:
         """Remove an application from the Applications menu.
@@ -691,14 +665,6 @@ class PresentationManager:
         """
         self.registry.pop(app_id, None)
         self._build_applications_menu()
-
-    def run_dialog(self) -> None:
-        """Show the Run dialog."""
-        if not self.can_show_dialogs:
-            return
-        dialog = RunDialog()
-        if self.execute(dialog) == "ok" and dialog.entry is not None:
-            self.start(dialog.entry)
 
     @property
     def screen_size(self) -> tuple[int, int]:
@@ -729,7 +695,7 @@ class PresentationManager:
             if not running.is_loading:  # it comes forward itself once it has
                 self.switch_to(running.application)
             return
-        # Run... names an application after its script or class; an
+        # An entry made up on the spot is named after its script or class; an
         # installed one's name is the manifest's, a built-in one's its own.
         guessed = entry.manifest is None and entry.application is None
         self.server.start(entry.target, entry.name, entry.venv, guessed_name=guessed)
@@ -1135,7 +1101,7 @@ class PresentationManager:
             *(menu for menu in menus if menu.after_window),
         ]
 
-    no_application: str = "Dasha Desktop"
+    no_application: str = "Dasha Framework"
     """Status bar name with no active application."""
 
     def application_label(self, application: Application) -> str:
@@ -2074,21 +2040,6 @@ class PresentationManager:
         else:
             application.show_help()
 
-    def use_own_help(self) -> None:
-        """Offer the desktop's own help."""
-        self.help_folder = DESKTOP_PAGES
-        # The help key is only shown: it is the active application's while
-        # there is one, and a menu item that handled it would take it.
-        item = MenuItem(
-            "&Contents",
-            self.show_desktop_help,
-            self.shortcuts.hint("help"),
-            "How to use Dasha Desktop",
-            shows_key_only=True,
-        )
-        self._contents_item = item
-        self._help_menu.items.append(item)
-
     def show_desktop_help(self) -> None:
         """Show the desktop's help."""
         if self.help_folder is None:
@@ -2098,7 +2049,7 @@ class PresentationManager:
             self._help_window = open_help(
                 self,
                 book,
-                "Dasha Desktop Help",
+                f"{self.program_name} Help",
                 help_topic_of(self.answering_dialog),
                 window=self._help_window,
                 open_window=self.add,

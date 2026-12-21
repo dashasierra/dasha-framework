@@ -1,24 +1,26 @@
-# Example applications
+# Applications
 
-This folder holds three applications written with Dasha Framework, to try it
-out and to read as examples. They are not part of the `dasha` package and
-are not installed with it; they are plain scripts kept in the repository.
+This folder holds [Dasha Desktop](#dasha-desktop), and three applications to
+try Dasha Framework out with and to read as examples. They are all written
+with Dasha Framework, but are not part of the `dasha` package and are not
+installed with it; they are plain scripts kept in the repository.
 
 | Script | Application | What it is |
 | --- | --- | --- |
+| `desktop/desktop.py` | Dasha Desktop | The desktop: see [Dasha Desktop](#dasha-desktop) below. |
 | `notepad.py` | Notepad | A plain text editor with a window for each file. Its File menu has New, Open..., Save, Save as..., Close and Exit, and it reads and writes UTF-8 files. It also has Edit and Insert menus, and a Format menu that turns word wrap and line numbers on and off. The foot of each window shows the cursor position, and a marker while there are unsaved changes. |
 | `terminal.py` | Terminal | The user's shell, or another command-line program, in a window: see [Terminal](#terminal) below. Each window holds Dasha Framework's `TerminalView`. |
 | `demo.py` | Demo | A tour of the widgets and dialogs: labels, text boxes, buttons, a switch, radio buttons and check boxes; a collapsible area, progress and column bars, sliders, a spin box and an autocomplete box; a list box of files in columns; the file dialogs, including choosing several files at once; a tree of folders to choose one from; an Explorer window of folders and files, split by a divider; a Settings dialog of tabs, group boxes, a paragraph and a password box; and help, which F1 opens from pages of Markdown in `demo_help/`. |
 
-They pass every argument by name (`Label(text="Name:", row=2, column=1)`
+The examples pass every argument by name (`Label(text="Name:", row=2, column=1)`
 rather than `Label("Name:", 2, 1)`), so that they read as a guide to the
 framework.
 
 ## Running them
 
 With Dasha Framework installed (`python -m pip install -e .` from the repository
-root, or `pip install dasha-framework`), each one runs on its own, without the
-desktop:
+root, or `pip install dasha-framework`), each example runs on its own, without
+a desktop:
 
 ```bash
 python apps/notepad.py notes.txt
@@ -32,8 +34,12 @@ python apps/demo.py
 python apps/terminal.py
 ```
 
-Alternatively, install them on the desktop, which lists them in its
+Alternatively, install them, and the desktop, which lists them in its
 Applications menu and starts each one in its own process:
+
+```bash
+dasha install-app apps/desktop/desktop.py --id desktop
+```
 
 ```bash
 dasha install-app apps/notepad.py
@@ -52,19 +58,29 @@ dasha desktop
 ```
 
 `dasha notepad` runs Notepad on its own, without the desktop, just as
-`python apps/notepad.py` does, and `dasha-desktop notepad` (or `dasha desktop
-notepad`) starts the desktop with Notepad on it.
+`python apps/notepad.py` does, and `dasha desktop notepad` starts the desktop
+with Notepad on it.
 
-To remove an application from the desktop again, run
+To uninstall an application again, run
 `dasha uninstall-app notepad`. Applications written by other people can be
 found with `dasha search-apps` and installed with `dasha get-app` (see
 [the catalogue](../docs/catalogue.md)).
 
-Without this repository, Notepad and Terminal can be installed from the
-catalogue: `dasha get-app notepad` and `dasha get-app terminal`. The
-catalogue's entries point at the version of these scripts in the 0.0.2
-release, and are moved to a newer release by pull requests to
-[dasha-apps](https://github.com/dashasierra/dasha-apps). Demo is not in it.
+Without this repository, the desktop, Notepad and Terminal can be installed
+from the catalogue: `dasha get-app desktop`, `dasha get-app notepad` and
+`dasha get-app terminal`. Each of the catalogue's entries points at the
+version of its script in one release, and is moved to a newer release by a
+pull request to [dasha-apps](https://github.com/dashasierra/dasha-apps).
+Demo is not in it.
+
+## Dasha Desktop
+
+The desktop is `desktop/desktop.py`, with its code in the `dasha_desktop`
+package beside it: the Config..., Run... and Browse... dialogs, and its help
+pages. `dasha desktop` runs whichever application is installed with the id
+`desktop`, which must be a `dasha.application.DesktopApplication` and have no
+virtual environment of its own; `python apps/desktop/desktop.py` runs it
+without installing it.
 
 ## Terminal
 
@@ -146,5 +162,5 @@ pylint only finds `.pylintrc` by itself in the folder it runs from, so name
 it explicitly:
 
 ```bash
-python -m pylint --rcfile=../.pylintrc *.py tests
+python -m pylint --rcfile=../.pylintrc *.py desktop/desktop.py desktop/dasha_desktop tests
 ```

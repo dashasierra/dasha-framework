@@ -68,7 +68,7 @@ class RunTests(unittest.TestCase):
             stream,
         )
         self.assertEqual(code, 7)
-        self.assertIn("Dasha Desktop is still running. Type exit", stream.getvalue())
+        self.assertIn("Dasha Framework is still running. Type exit", stream.getvalue())
         stream = StringIO()
         shell.run_shell([sys.executable, "-c", ""], stream, name="Hello")
         self.assertIn("Hello is still running", stream.getvalue())

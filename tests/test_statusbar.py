@@ -126,7 +126,7 @@ class ManagerStatusTests(unittest.TestCase):
         canvas = Canvas(40, 10)
         self.manager.compose(canvas)
         self.assertEqual(
-            canvas.text(9).rstrip(), " Dasha Desktop │ Window A      F10 Menu"
+            canvas.text(9).rstrip(), " Dasha Framework │ Window A    F10 Menu"
         )
 
     def test_open_menu_covers_status_bar(self) -> None:
@@ -274,7 +274,7 @@ class HoverTests(unittest.TestCase):
             ],
         )
         self.help = Menu(
-            "&Help", [MenuItem("&About", print, status="About Dasha Desktop")]
+            "&Help", [MenuItem("&About", print, status="About Dasha Framework")]
         )
         window = Window("W", Rect(2, 2, 4, 10), menus=[self.file, self.help])
         self.manager = PresentationManager(windows=[window])
@@ -296,7 +296,7 @@ class HoverTests(unittest.TestCase):
         """With a menu open, moving across the bar opens the menu underneath."""
         self.manager.handle_event(move(0, 11))
         self.assertIs(self.manager.menu_bar.open_menu, self.help)
-        self.assertEqual(self.manager.status(), "About Dasha Desktop")
+        self.assertEqual(self.manager.status(), "About Dasha Framework")
 
     def test_press_drag_release_chooses(self) -> None:
         """Press, drag and release chooses."""
@@ -369,7 +369,7 @@ class OwnerTests(unittest.TestCase):
         """Named by the manager."""
         manager = PresentationManager()
         manager.handle_resize(80, 24)
-        self.assertEqual(manager.status_owner, "Dasha Desktop")
+        self.assertEqual(manager.status_owner, "Dasha Framework")
         first = manager.launch(Hello)
         manager.launch(Hello)
         self.assertEqual(manager.status_owner, "Hello (2)")
@@ -380,7 +380,7 @@ class OwnerTests(unittest.TestCase):
         self.assertTrue(canvas.text(23).startswith(f" Hello {DIVIDER} "))
         for application in manager.applications:
             application.quit()
-        self.assertEqual(manager.status_owner, "Dasha Desktop")
+        self.assertEqual(manager.status_owner, "Dasha Framework")
 
     def test_standalone(self) -> None:
         """Stand-alone naming."""
@@ -404,7 +404,7 @@ class OwnerTests(unittest.TestCase):
     def test_standalone_messages(self) -> None:
         """Stand-alone messages."""
         manager = PresentationManager()
-        self.assertEqual(manager.program_name, "Dasha Desktop")
+        self.assertEqual(manager.program_name, "Dasha Framework")
         manager.stand_alone("Notepad and Demo")
         self.assertEqual(manager.program_name, "Notepad and Demo")
         recovery = Recovery(name=manager.program_name)

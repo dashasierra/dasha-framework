@@ -23,7 +23,7 @@ SCHEMA = 1
 """The receipt format."""
 
 EDITABLE = ("name", "group", "single_instance", "venv")
-"""The manifest settings that Config... -> Applications -> Edit can change."""
+"""The manifest settings that can be changed once installed."""
 
 _SOURCE_FIELDS = ("kind", "package", "repo", "commit", "subdir", "url", "sha256")
 

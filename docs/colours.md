@@ -11,7 +11,8 @@ says what an application needs to know about colours.
 ## Themes
 
 A theme sets the colours of every part of the screen. To choose one, open
-the system menu (`≡`), choose **Config...** and open its **Theme** page.
+Dasha Desktop's system menu (`≡`), choose **Config...** and open its
+**Theme** page.
 The whole screen changes at
 once, including the windows of every application, with nothing to restart.
 Dasha Framework remembers your choice and starts with it next time.
@@ -69,8 +70,8 @@ pipe.
 
 ## Changing colours in Config...
 
-To change colours without editing a file, open the system menu and choose
-**Config...**. Its **Theme** page shows the theme you are using, and
+To change colours without editing a file, open Dasha Desktop's system menu
+and choose **Config...**. Its **Theme** page shows the theme you are using, and
 a list of every part of the screen (the roles described below). Choose a
 role to see what it colours, then change its foreground and background, and
 whether it is bold, underlined or in reverse video. Shadows can also be
@@ -100,7 +101,9 @@ window, menu selections, focused buttons and mnemonic letters all remain
 easy to tell apart. Dasha Framework uses this theme when any of the following is
 true:
 
-- it is run with `--monochrome` or `--no-color` (they are the same);
+- it is run with `--monochrome` or `--no-color` (they are the same): the
+  `dasha` command, or an application's own script (`python notepad.py
+  --no-color`);
 - the colours file says `"base": "monochrome"`;
 - the `NO_COLOR` environment variable is set to anything but an empty
   string ([no-color.org](https://no-color.org));
@@ -114,6 +117,14 @@ are left out, since they may add colours.
 `--monochrome` and `--no-color`, like choosing Monochrome in Config...,
 only choose where to start: another theme can still be chosen while
 Dasha Framework runs.
+`Application.run()` takes these two options from the command line. An
+application that takes arguments of its own gets them from
+`arguments()`, which leaves the two out
+(`Notepad(paths=Notepad.arguments()).run()`), rather than from
+`sys.argv`. Nothing after `--` counts as an option. An application whose
+arguments are another program's command line, as Terminal's are, sets
+`leading_options_only = True`, so that only options before them count.
+
 **`NO_COLOR` keeps out colour altogether.** While it is set:
 
 - the **Theme** page of Config... is greyed out, and Config...

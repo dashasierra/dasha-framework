@@ -4,6 +4,7 @@
 
 from PyInstaller.building.api import PYZ, EXE
 from PyInstaller.building.build_main import Analysis
+from PyInstaller.utils.hooks import collect_submodules
 
 a = Analysis(
     # Runs dasha, and the applications it starts (see the script).
@@ -11,10 +12,10 @@ a = Analysis(
     # Where dasha is: the entry script is not beside it.
     pathex=["src"],
     binaries=[],
-    # Dasha Framework's own help pages.
-    datas=[("src/dasha/helppages/*.md", "dasha/helppages")],
-    # Imported by name, so the analysis cannot see it.
-    hiddenimports=["dasha.client"],
+    datas=[],
+    # Imported by name, or only by applications installed afterwards, such as
+    # Dasha Desktop, so the analysis cannot see them.
+    hiddenimports=[*collect_submodules("dasha"), "ast"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

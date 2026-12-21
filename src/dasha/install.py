@@ -30,6 +30,16 @@ COMMANDS = ("install-app", "uninstall-app", "list-apps")
 """The subcommands that this module runs (``dasha install-app ...``)."""
 
 
+def how_to_start(app_id: str) -> str:
+    """What to say once an application is installed.
+
+    :param app_id: Its id.
+    """
+    if app_id == registry.DESKTOP_ID:
+        return f"Start it with: dasha {app_id}"
+    return f"Start it from the Applications menu, or with: dasha {app_id}"
+
+
 def known_applications() -> tuple[dict[str, AppEntry], list[str]]:
     """Installed applications by id, and manifest problems."""
     installed, problems = load_manifests(registry.MANIFEST_FOLDER)
@@ -325,8 +335,6 @@ def _entry(args: argparse.Namespace) -> AppEntry:
     target, default_name = found
     name = args.name or default_name
     app_id = slug(args.id or name)
-    if problem := registry.reserved_id_problem(app_id):
-        raise _InstallError(f"{problem} (--id gives it another)")
     if (registry.MANIFEST_FOLDER / f"{app_id}.toml").exists() and not args.force:
         raise _InstallError(f'"{app_id}" is installed already (--force replaces it)')
     venv_path = _venv_for(args, app_id)
@@ -361,7 +369,7 @@ def install(argv: Sequence[str]) -> int:
     # It is no longer the catalogue's application, that an update could replace.
     receipts.forget(entry.id)
     say(f"Installed {entry.name} as {entry.id} ({path})")
-    say(f"Start it from the Applications menu, or with: dasha {entry.id}")
+    say(how_to_start(entry.id))
     return 0
 
 
