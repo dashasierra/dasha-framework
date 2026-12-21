@@ -270,6 +270,21 @@ if sys.platform == "win32":
                 with self.assertRaises(OSError):
                     _windows._set_mode(0, 0)
 
+        def test_modes_are_read_and_set(self) -> None:
+            """The console's mode is read through a pointer and set by value."""
+            # pylint: disable=protected-access
+
+            def get_mode(_handle: int, pointer: Any) -> int:
+                # pylint: disable-next=protected-access
+                pointer._obj.value = 0x01F7  # the mode, passed by reference
+                return 1
+
+            with patch.object(_windows, "_GetConsoleMode", get_mode):
+                self.assertEqual(_windows._get_mode(5), 0x01F7)
+            with patch.object(_windows, "_SetConsoleMode", return_value=1) as setter:
+                _windows._set_mode(5, 0x0003)
+            setter.assert_called_once_with(5, 0x0003)
+
         def test_wait_results(self) -> None:
             """Input, a timeout, a wake and a failure."""
             console = WindowsConsole()
