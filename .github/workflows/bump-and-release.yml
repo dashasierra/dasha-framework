@@ -1,7 +1,7 @@
-# Releases a new version of Dasha Framework on the 1st of every month, if
-# anything new has reached master since the last release. A scheduled run
-# always raises the patch; a run by hand can raise the patch, the minor or
-# the major version (see "bump" below).
+# Bumps the version of Dasha Framework and releases it, if anything new has
+# reached master since the last release. It runs on the 1st of every month,
+# always raising the patch, and can be run by hand to raise the patch, the
+# minor or the major version (see "bump" below).
 #
 # "Something new" means a commit since the last release's tag (v*) that was
 # not made by dashabot[bot], so the version bumps this workflow makes don't
@@ -50,14 +50,14 @@
 # activity. So each run also calls the REST API to enable this workflow
 # (the keepalive job), which is how keepalive tools keep schedules running
 # without dummy commits. GitHub doesn't document that this resets the 60
-# days, so if a month is ever missed, check Actions > Monthly release.
+# days, so if a month is ever missed, check Actions > Bump and release.
 #
-# It can also be run by hand (Actions > Monthly release > Run workflow),
+# It can also be run by hand (Actions > Bump and release > Run workflow),
 # with the same rules, and "Bump" chooses patch (the default), minor or
 # major. A scheduled run has no inputs, so it is always a patch. "Dry run",
 # ticked by default, shows the changes and release notes it would make
 # without pushing, merging or releasing anything.
-name: Monthly release
+name: Bump and release
 
 on:
   schedule:
@@ -103,7 +103,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
         run: |
-          # owner/repo/.github/workflows/monthly-release.yml@refs/heads/master
+          # owner/repo/.github/workflows/bump-and-release.yml@refs/heads/master
           file=$(basename "${WORKFLOW_REF%@*}")
           gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$file/enable"
           echo "Enabled $file"
@@ -308,7 +308,7 @@ jobs:
           git commit -a -m "Release v$VERSION"
           git push origin "$branch"
 
-          body=$(printf 'Bumps the version to %s (a %s bump) for the release, made by the Monthly release workflow.\n\n%s\n' "$VERSION" "$BUMP" "$(cat "$NOTES")")
+          body=$(printf 'Bumps the version to %s (a %s bump) for the release, made by the Bump and release workflow.\n\n%s\n' "$VERSION" "$BUMP" "$(cat "$NOTES")")
           url=$(gh pr create --base "$BASE" --head "$branch" --title "Release v$VERSION" --body "$body")
           echo "$url"
 

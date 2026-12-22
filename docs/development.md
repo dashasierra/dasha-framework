@@ -177,8 +177,8 @@ exactly where the problem is:
   [catalogue](catalogue.md#running-a-catalogue) pins, and runs the tests and
   the build of the catalogue repository (`dashasierra/dasha-apps`) with it, so
   that a change that breaks how the catalogue is read is found before it is
-  merged. The monthly release runs the same check first, with `--online` too,
-  and does not go on if it fails.
+  merged. The Bump and release workflow runs the same check first, with
+  `--online` too, and does not go on if it fails.
 - **Docs**: builds the documentation as Read the Docs does, treating every
   warning as an error.
 - **Security** (bandit and zizmor): see above.
@@ -227,11 +227,12 @@ API token is kept anywhere. Each upload also carries signed attestations
 (provenance) saying which workflow and tag built the files, which PyPI
 shows on the project's file list.
 
-### The monthly release
+### Bump and release
 
-**Monthly release** (`monthly-release.yml`) makes a new patch release on
-the 1st of every month, if anything has reached `master` since the last
-release and the changelog's "Unreleased" section has entries. It acts as
+**Bump and release** (`bump-and-release.yml`) makes a new release if anything
+has reached `master` since the last one and the changelog's "Unreleased"
+section has entries. It runs on the 1st of every month, as a patch release,
+and can be run by hand for a patch, minor or major release. It acts as
 dashabot, the project's GitHub App, and:
 
 1. raises `__version__` (a patch release turns 0.0.1 into 0.0.2);
@@ -248,9 +249,9 @@ GitHub, unticks "Set as a pre-release" (and ticks "Set as the latest
 release") and updates it. The Release workflow then uploads that same
 version to PyPI.
 
-A month with nothing new is skipped; the run passes, and its summary says
-why. The workflow can also be run by hand (Actions > Monthly release > Run
-workflow). Its "Dry run" option, ticked by default, shows the changes and
+A run with nothing new releases nothing; it passes, and its summary says
+why. To run the workflow by hand, use Actions > Bump and release > Run
+workflow. Its "Dry run" option, ticked by default, shows the changes and
 release notes it would make without changing anything.
 
 A scheduled run is always a patch release. A run by hand can choose the
@@ -308,7 +309,7 @@ a new version.
 The release workflows publish the `dasha-framework` project itself, so they
 only work in this repository: PyPI trusts only this repository, and a fork
 does not have dashabot's credentials. GitHub leaves scheduled workflows
-such as Monthly release turned off in a fork, so leave it off, and don't
+such as Bump and release turned off in a fork, so leave it off, and don't
 publish GitHub releases in your fork: Pre-release and Release would run
 and fail. Dry run needs no secrets, and works in a fork as it does here.
 

@@ -6,7 +6,7 @@
 # released, and not by the catalogue's own checks afterwards. The catalogue's
 # repository is public, so no secret is needed.
 #
-# Monthly release calls this too, with online on: that also fetches what each
+# Bump and release calls this too, with online on: that also fetches what each
 # entry points at, with this code, as the desktop will.
 name: Catalogue
 
