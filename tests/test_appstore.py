@@ -106,6 +106,8 @@ class Store(Home):
         self.patch_call(net, "download", side_effect=self.download)
         self.patch_call(install, "make_venv", side_effect=self.make_venv_here)
         self.patch_call(install, "base_python", return_value=["python"])
+        # Others installed on this computer, which a test must not depend on.
+        self.others = self.patch_call(install, "installed_pythons", return_value=[])
         self.python_version: tuple[int, ...] | None = tuple(sys.version_info[:3])
         # What the Python that makes environments says its version is.
         self.patch_call(
@@ -973,7 +975,10 @@ class EnvironmentTests(Store):
         with mock.patch.object(install, "base_python", return_value="no Python found"):
             with self.assertRaisesRegex(appstore.StoreError, "no Python found"):
                 appstore._environment(
-                    make_entry("pypi"), previous=None, python=None, quiet=True
+                    make_entry("pypi"),
+                    previous=None,
+                    pythons=appstore.PythonCheck(),
+                    quiet=True,
                 )
 
 

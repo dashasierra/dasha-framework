@@ -224,6 +224,12 @@ class EntryTests(unittest.TestCase):
         self.assert_refused(entry(min_dasha="newest"), "min_dasha")
         self.assert_refused(entry(min_python="3.x"), "min_python")
 
+    def test_python_limits_that_cross(self) -> None:
+        """A newest older than the oldest is refused."""
+        self.assert_refused(entry(max_python="3.x"), "max_python")
+        self.assert_refused(entry(min_python="3.13", max_python="3.12"), "older than")
+        parse_entry(entry(min_python="3.12.4", max_python="3.12"))
+
     def test_addresses(self) -> None:
         """Addresses must be https."""
         for bad in ("http://example.com/", "ftp://x/", "https://u:p@example.com/", "x"):
@@ -556,6 +562,21 @@ class UseTests(unittest.TestCase):
         )
         self.assertIsNone(catalogue.incompatibility(found, python_version=(3, 13, 0)))
         self.assertIsNone(catalogue.incompatibility(found, python_version=(3, 14, 1)))
+
+    def test_newest_python_version(self) -> None:
+        """A limit is as precise as it is written, and means a venv."""
+        found = self.compatible(max_python="3.12")
+        self.assertTrue(found.needs_venv)
+        self.assertIsNone(catalogue.incompatibility(found, python_version=(3, 12, 9)))
+        self.assertEqual(
+            catalogue.incompatibility(found, python_version=(3, 13, 0)),
+            "it needs Python 3.12 or older",
+        )
+        exact = self.compatible(max_python="3.12.4")
+        self.assertIsNone(catalogue.incompatibility(exact, python_version=(3, 12, 4)))
+        self.assertIsNotNone(
+            catalogue.incompatibility(exact, python_version=(3, 12, 5))
+        )
 
     def test_current_platform(self) -> None:
         """The platform is one that entries can name."""

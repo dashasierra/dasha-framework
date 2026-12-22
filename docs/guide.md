@@ -252,8 +252,9 @@ dasha uninstall-app notepad
   yes (`--yes` goes ahead without asking), and installs it. A script's files
   are kept in `~/.dasha/files/<id>/`; an application that needs packages gets
   a virtual environment of its own in `~/.dasha/venvs/<id>/`, made with
-  `--python PATH` or, without it, the Python that runs Dasha (and refused
-  if the entry's `min_python` is newer than that Python). It does not
+  `--python PATH` or, without it, the Python that runs Dasha, or else the
+  newest installed one that the entry's `min_python` and `max_python` allow
+  (and refused if there is none). It does not
   replace an application that was installed some other way, unless `--force`.
   [The catalogue](catalogue.md#where-things-are-kept) lists where everything
   is kept, and says [which Python](catalogue.md#which-python) is used.
