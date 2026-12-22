@@ -181,7 +181,7 @@ A name is lower-case letters, digits and hyphens (up to 24); `dasha` is taken. A
 
 The catalogue's checks and its publishing install a pinned release of Dasha Framework (`requirements-build.txt`), so they do not change unless the pin is moved. Two checks look ahead of it, so that a change here that breaks the catalogue is found before it is released, not after:
 
-- This repository's **Catalogue** check (`.github/workflows/catalogue.yml`) runs the catalogue's tests and build with the code of every pull request installed, and the monthly release runs it first, with `--online`, and stops if it fails.
+- This repository's **Catalogue** check (`.github/workflows/catalogue.yml`) runs the catalogue's tests and build with the code of every pull request installed, and the Bump and release workflow runs it first, with `--online`, and stops if it fails.
 - The catalogue's **Framework master** workflow (`canary.yml`) runs the same tests and build with the latest `master` of Dasha Framework every day. It is not a required check: a failure there means the catalogue and the framework need to be brought together, not that an entry is wrong.
 
 Every change to a catalogue is a pull request that its owner reviews: that review is what makes an application safe to offer, as no program can say whether code is good. The pins make sure that what is installed is what was reviewed.
