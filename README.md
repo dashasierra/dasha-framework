@@ -369,7 +369,7 @@ docs/          project documentation
 
 ## Licence
 
-Copyright 2026 - Dasha Sierra
+Copyright 2026, 2027 - Dasha Sierra
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this software except in compliance with the License.

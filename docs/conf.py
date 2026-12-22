@@ -22,7 +22,7 @@ import dasha  # pylint: disable=wrong-import-position
 
 project = "Dasha Framework"
 author = "Dasha Sierra"
-copyright = "2026, Dasha Sierra"  # pylint: disable=redefined-builtin
+copyright = "2026-2027, Dasha Sierra"  # pylint: disable=redefined-builtin
 release = dasha.__version__
 version = ".".join(release.split(".")[:2])
 
