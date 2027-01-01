@@ -4,13 +4,14 @@
 over SSH.
 
 Dasha Framework has **no third-party dependencies**. It is built entirely on the
-Python standard library, using `ctypes` and similar modules to talk to the
+Python standard library, using `ctypes` and similar modules to interact with the
 terminal directly.
 
 <p align="center"><img alt="Dasha Desktop Screenshot Sample" src="https://raw.githubusercontent.com/dashasierra/dasha-framework/master/docs/desktop-sample.png" /></p>
 
-The screenshot is [Dasha Desktop](#dasha-desktop), a desktop written with
-Dasha Framework and installed on its own.
+[Dasha Desktop](#dasha-desktop), a desktop written with
+Dasha Framework, installable as a dependency-free application:
+`dasha get-app desktop`
 
 ## Features
 
@@ -24,7 +25,7 @@ Dasha Framework and installed on its own.
 - Several applications side by side, each in its own process, so one that
   crashes or hangs affects only its own windows.
 - Themes (Default, Dark, Monochrome, Vision, or your own) and animations,
-  which are remembered.
+  which are stored between sessions.
 - A command prompt (Alt+F12) for running commands without shutting down:
   your own shell, until you type `exit`.
 - A catalogue of applications to install, kept in a public GitHub
@@ -33,24 +34,25 @@ Dasha Framework and installed on its own.
   and update with one command. Each entry is pinned to exactly what was
   reviewed, and you can add catalogues of your own.
 
-**For applications**
+**Applications**
 
-- An `Application` class that runs unchanged either on a desktop or on
-  its own in a terminal.
+- An `Application` class that runs unchanged either as a desktop application
+  (such as dasha desktop) or on its own within a terminal.
 - Widgets: labels, buttons, text boxes and text areas (with undo, the
   clipboard, word wrap and line numbers), check boxes, radio buttons,
   switches, list boxes, combo boxes, autocomplete boxes, spin boxes,
-  sliders, progress bars, tables, tree views (picking one item or several,
+  sliders, progress bars, tables, tree views (picking one or many items),
   with items loaded as they are expanded), tabs, splitters, group boxes and
   collapsible areas.
-- Dialog boxes, ready-made questions and a file dialog.
+- Dialog boxes, ready-made questions and a file selection dialog.
 - Help windows, opened with F1: an application's own pages of Markdown, with
   links between them, history and search, going straight to the topic for
   the widget with the focus.
 - Installed applications can have their own virtual environments, for
-  libraries that Dasha Framework does not include.
+  libraries that the environment that Dasha Framework is running within does
+  not include.
 
-**Standards and safety**
+**Standards and Safety**
 
 - **Pure Python 3.12 or newer, using only the standard library**, with no
   third-party runtime dependencies. The package is fully typed (PEP 561,
@@ -62,16 +64,16 @@ Dasha Framework and installed on its own.
 - **Code page 437** for everything it draws, so that any terminal font can
   display it, in the 16 standard colours, the 256-colour palette, or 24-bit
   RGB colour (drawn as the nearest of the 256, or of the 16, where a
-  terminal cannot show it).
-  Dasha Framework honours [`NO_COLOR`](https://no-color.org).
+  terminal cannot appropriately display it).
+- Dasha Framework honours [`NO_COLOR`](https://no-color.org).
 - **Every key can be remapped, and every colour is a theme role**, set in
-  a JSON file of your own, or in Dasha Desktop.
+  a JSON file of your own, or via the additional Dasha Desktop application.
 - **Nothing reaches the terminal unchecked.** Control characters in a file,
-  a title or any other text are displayed as their code page 437 pictures,
+  a title or any other text are displayed as their code page 437 glyphs,
   and are never sent to the terminal to act on. Applications talk to the
   desktop through a versioned JSON protocol, and every message is checked
   when it arrives, so no application can harm the desktop or impersonate
-  another.
+  another application or the desktop itself.
 - Releases follow [Semantic Versioning](https://semver.org), and changes
   are recorded in the [changelog](https://github.com/dashasierra/dasha-framework/blob/HEAD/CHANGELOG.md)
   in the [Keep a Changelog](https://keepachangelog.com) format. Dasha Framework is
@@ -101,40 +103,36 @@ Or, from a copy of this repository, install it in editable mode:
 python -m pip install -e .
 ```
 
-Run on its own, `dasha` only shows its usage: it needs an application to
-run, or `desktop` once [Dasha Desktop](#dasha-desktop) is installed. No
-applications come with the package, but Notepad and Terminal are in the
-catalogue, so a computer that has only the package from PyPI can have them:
+Run on its own, `dasha` only shows its usage; it needs an application to
+run. No applications come with the package, but Notepad, Terminal, and
+Desktop are in the catalogue, so a terminal that has only the package from
+PyPI can install them via:
 
 ```bash
 dasha get-app notepad
 ```
 
+Then run the application:
+
 ```bash
 dasha notepad
 ```
 
-The repository's `apps/` folder has three to try: Notepad, a Demo of the
-widgets, and Terminal, which runs your shell in a window (see
-[apps/README.md](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/README.md)).
-Install them with:
+In addition to installing via the catalogue, you can install applications
+that are installed locally. The repository's `apps/` folder has several to
+try, otherwise you should install them via the catalogue.
+
+You can install local applications via the `install-app` command. For
+example to install Notepad from a cloned copy of the repository, run:
 
 ```bash
 dasha install-app apps/notepad.py
 ```
 
-```bash
-dasha install-app apps/demo.py
-```
+In addition, you can run several applications at once:
 
 ```bash
-dasha install-app apps/terminal.py
-```
-
-Then name them to run them, one or several together:
-
-```bash
-dasha notepad demo
+dasha notepad terminal
 ```
 
 This runs them exactly as running their scripts would, without a desktop.
@@ -142,13 +140,20 @@ This runs them exactly as running their scripts would, without a desktop.
 ## Dasha Desktop
 
 Dasha Desktop is a desktop for your applications, written with Dasha
-Framework. It is not part of the `dasha-framework` package, so whatever
-ships the framework does not include the desktop. Install it from the
-catalogue:
+Framework. It is not part of the `dasha-framework` package, so requires
+installation from the catalogue:
 
 ```bash
 dasha get-app desktop
 ```
+
+Alternatively, if you have cloned the `dasha-framework` repository rather
+than installing via PyPI, you can install it from your local source:
+
+```bash
+dasha install-app apps/desktop/desktop.py --id desktop
+```
+
 
 Then start it:
 
@@ -156,31 +161,27 @@ Then start it:
 dasha desktop
 ```
 
-It starts empty. Clicking `Dasha Desktop` at the left of the status bar (or
-pressing Ctrl+~) pops up the Applications menu, which lists the installed
-applications. Name some to start them on it straight away:
+Clicking `Dasha Desktop` on the left of the status bar (or pressing Ctrl+~)
+pops up the Applications menu, which lists the installed applications. In
+addition, you can start an application on the desktop by specifying the
+application after specifying `desktop` from the command line. For example:
 
 ```bash
-dasha desktop notepad demo
+dasha desktop notepad
 ```
 
-On top of the framework's windows and menus, its system menu has:
+On top of the framework's windows and menus, the desktop system menu has:
 
 - **Config...**, which changes everything that the command line and the
   settings files do: the theme and every colour, the keyboard shortcuts,
   animations, the applications to start with the desktop, and the installed
-  applications. It saves to the same files.
+  applications. It saves to the same configuration files.
 - **Run...**, which runs a Python script or module as an application, once.
-- Help of its own, also opened with F1.
+- Help of its own, which can also be opened by pressing F1.
 
-Config... > Applications > **Browse...** shows the catalogue, to install and
-update applications from. Its source is in
-[apps/desktop/](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/desktop/), and from a copy of this repository
-it can be installed with:
-
-```bash
-dasha install-app apps/desktop/desktop.py --id desktop
-```
+Config... > Applications > **Browse...** shows the catalogue, which
+enables you to install and update your applications from. Its source is in
+[apps/desktop/](https://github.com/dashasierra/dasha-framework/blob/HEAD/apps/desktop/), and from a copy of this repository.
 
 ### Finding more applications
 
@@ -195,6 +196,8 @@ dasha search-apps
 dasha get-app notepad
 ```
 
+You can also check if installed applications have new releases ready for install:
+
 ```bash
 dasha update-apps --check
 ```
@@ -208,11 +211,6 @@ trust. See
 for how it works and how to run your own.
 
 ## Writing an application
-
-> [!CAUTION]
-> Do not develop an application using the `master` branch of the dasha-framework repository as it contains code not yet released and will likely change. (Consider it a development branch).
->
-> Either use a [Release](https://github.com/dashasierra/dasha-framework/releases) or [Tag](https://github.com/dashasierra/dasha-framework/tags), or use the latest [dasha-framework PyPI release](https://pypi.org/project/dasha-framework/).
 
 An application is a class with a `start` method, which sets up its menus
 and opens its windows. It keeps running until it exits (File > Exit, here),
@@ -247,9 +245,10 @@ if __name__ == "__main__":
     raise SystemExit(Hello().run())
 ```
 
-The same class also runs on Dasha Desktop, in its own process. To
+The same class can also be run on Dasha Desktop, within its own process. To
 list it in the Applications menu, install it. If it needs libraries that
-Dasha Framework does not include, it can have a virtual environment of its own:
+Dasha Framework does not include, it will need a virtual environment of its own
+which can be created as a part of the installation process:
 
 ```bash
 dasha install-app hello.py
@@ -301,9 +300,8 @@ goes back to letting Dasha Framework decide, and `` Alt+` `` stops showing
 the mouse.
 
 If something goes wrong inside Dasha Framework itself, it writes the details to a
-log in `~/.dasha/logs/`, tells you where, and carries on, so that your
-applications and their work are not lost. If it says so, save your work and
-restart Dasha Framework, and please report the log.
+log in `~/.dasha/logs/`, and carries on, so that your applications and their work
+are not lost. If it says so, save your work and restart Dasha Framework.
 
 If arrow keys or function keys sometimes act as Escape over a slow SSH
 connection, raise how long Escape waits for the rest of a key
@@ -348,7 +346,10 @@ See [docs/development.md](https://github.com/dashasierra/dasha-framework/blob/HE
 
 ## Documentation
 
-To build the documentation, run this from the repository root with the
+Documentation for each release is published at [https://dasha-framework.readthedocs.io/en/latest/index.html]
+(https://dasha-framework.readthedocs.io/en/latest/index.html).
+
+To build the documentation, run this from the repository root with your
 virtual environment activated:
 
 ```bash
