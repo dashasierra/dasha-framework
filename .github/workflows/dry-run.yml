@@ -13,7 +13,7 @@ name: Dry run
 
 on:
   pull_request:
-    # "edited" covers a pull request moved onto the default branch.
+    # "edited" covers a pull request moved onto another branch.
     types: [opened, synchronize, reopened, edited]
     paths:
       - ".github/workflows/**"
@@ -29,10 +29,11 @@ concurrency:
 jobs:
   tag:
     name: the tag a release would have
-    # Pull requests into the default branch only, whatever it is called;
-    # by hand, any branch.
+    # Pull requests into development, or the default branch (whatever it is
+    # called); by hand, any branch.
     if: >-
       github.event_name != 'pull_request'
+      || github.base_ref == 'development'
       || github.base_ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 5
