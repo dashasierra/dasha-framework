@@ -106,7 +106,7 @@ python -m pip install -e .
 Run on its own, `dasha` only shows its usage; it needs an application to
 run. No applications come with the package, but Notepad, Terminal, and
 Desktop are in the catalogue, so a terminal that has only the package from
-PyPI can install them via:
+PyPI can install Notepad via:
 
 ```bash
 dasha get-app notepad
@@ -129,13 +129,21 @@ example to install Notepad from a cloned copy of the repository, run:
 dasha install-app apps/notepad.py
 ```
 
-In addition, you can run several applications at once:
+In addition, if you have multiple applications installed, you can run
+them all at once by specifying one after another. This example would
+launch Notepad and Terminal assuming both have been installed via
+`get-app` or `install-app`:
 
 ```bash
 dasha notepad terminal
 ```
 
 This runs them exactly as running their scripts would, without a desktop.
+
+It is suggested however you run multiple applications on a desktop such
+as the official `dasha-desktop`, as this allows easy management of many
+open applications. To run a desktop, continue onto the next section:
+[Dasha Desktop](#dasha-desktop).
 
 ## Dasha Desktop
 
@@ -186,7 +194,7 @@ enables you to install and update your applications from. Its source is in
 ### Finding more applications
 
 The catalogue lists applications that can be installed with their own virtual
-environments, if they need packages. From a command prompt:
+environments if they contain dependencies. From a command prompt:
 
 ```bash
 dasha search-apps
