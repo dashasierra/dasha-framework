@@ -28,6 +28,9 @@ conventions. In short:
 - **Tests** go in `tests/` for Dasha Framework itself and in `apps/tests/` for
   the applications in `apps/`, Dasha Desktop included. Every change should come with tests that would
   have caught the problem it fixes.
+- **Pull requests go into `development`**, not `master`: start your branch
+  from `development` and choose it as the pull request's base. `master` only
+  changes when a release is made.
 - **Before opening a pull request**, run black, pylint, mypy and the tests
   (see the contributing guide). Each pull request runs them all (the lint,
   type checks and tests on Linux, Windows and macOS), and builds the
@@ -35,5 +38,5 @@ conventions. In short:
 
 If users would notice your change, add a line about it to the "Unreleased"
 section of [CHANGELOG.md](CHANGELOG.md). That section becomes the notes of
-the next release, made at the start of each month, so the line is how
+the next release, made at the start of each month (or sooner), so the line is how
 users hear about your change.
