@@ -1,7 +1,7 @@
 # Checks this code against the catalogue (dashasierra/dasha-apps), which uses
 # Dasha Framework's own code (dasha.catalogue, dasha.net and dasha.archive) to
 # read and check its entries. The catalogue's tests and its build are run with
-# the code of this pull request (or of master, for a release) installed, so a
+# the code of this pull request (or of development, for a release) installed, so a
 # change that breaks the catalogue is found here, before it is merged or
 # released, and not by the catalogue's own checks afterwards. The catalogue's
 # repository is public, so no secret is needed.
@@ -12,7 +12,7 @@ name: Catalogue
 
 on:
   pull_request:
-    # "edited" covers a pull request moved onto the default branch.
+    # "edited" covers a pull request moved onto another branch.
     types: [opened, synchronize, reopened, edited]
   workflow_call:
     inputs:
@@ -20,6 +20,10 @@ on:
         description: Also fetch what each entry points at
         type: boolean
         default: false
+      ref:
+        description: The commit to check, instead of the one that started the run
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -31,14 +35,18 @@ concurrency:
 jobs:
   catalogue:
     name: catalogue (dasha-apps)
-    # Pull requests into the default branch only, whatever it is called.
-    if: github.event_name != 'pull_request' || github.base_ref == github.event.repository.default_branch
+    # Pull requests into development, or the default branch (whatever it is called).
+    if: >-
+      github.event_name != 'pull_request'
+      || github.base_ref == 'development'
+      || github.base_ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: framework
+          ref: ${{ inputs.ref }} # empty on a pull request: its own code
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
