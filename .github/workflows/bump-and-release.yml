@@ -127,40 +127,40 @@ jobs:
 
   source:
     name: find what to release
-    # The commit is chosen once, so that what the catalogue checks is what is
-    # released, even if more is merged into development meanwhile.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      sha: ${{ steps.find.outputs.sha }}
+      development: ${{ steps.find.outputs.development }}
     steps:
-      - name: The head of development, or of master if there is none
+      - name: Is there a development branch?
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$DEV" \
             --jq ".[] | select(.ref == \"refs/heads/$DEV\") | .object.sha")
-          if [ -z "$sha" ]; then
+          if [ -n "$sha" ]; then
+            echo "development=true" >> "$GITHUB_OUTPUT"
+          else
             echo "::warning::There is no $DEV branch, so it will be made again from $BASE"
-            sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BASE" --jq .object.sha)
+            echo "development=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "$sha"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
   catalogue:
     name: check the catalogue
     # What the release is made of is tested against the catalogue first, so that
     # a break is found before the version exists, not after it is on PyPI.
+    # The release is then made from the very commit that was checked, even if
+    # more is merged into development meanwhile.
     needs: source
     uses: ./.github/workflows/catalogue.yml
     with:
       online: true
-      ref: ${{ needs.source.outputs.sha }}
+      development: ${{ needs.source.outputs.development == 'true' }}
 
   release:
     name: bump the version and release
-    needs: [source, catalogue]
+    needs: catalogue
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -188,7 +188,7 @@ jobs:
         id: start
         env:
           BOT: ${{ steps.app-token.outputs.app-slug }}[bot]
-          SOURCE: ${{ needs.source.outputs.sha }}
+          SOURCE: ${{ needs.catalogue.outputs.sha }}
         run: |
           git switch --detach "$SOURCE"
           # Usually nothing to do: master only changes by releasing. git
@@ -359,7 +359,7 @@ jobs:
           VERSION: ${{ steps.check.outputs.version }}
           BUMP: ${{ steps.check.outputs.bump }}
           NOTES: ${{ runner.temp }}/notes.md
-          SOURCE: ${{ needs.source.outputs.sha }}
+          SOURCE: ${{ needs.catalogue.outputs.sha }}
         run: |
           # The release branch starts at development's commit, which GitHub
           # already has, and everything added to it is made through the API,
