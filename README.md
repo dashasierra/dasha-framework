@@ -11,7 +11,10 @@ terminal directly.
 
 [Dasha Desktop](#dasha-desktop), a desktop written with
 Dasha Framework, installable as a dependency-free application:
-`dasha get-app desktop`
+
+```bash
+dasha get-app desktop
+````
 
 ## Features
 
