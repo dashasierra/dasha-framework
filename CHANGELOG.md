@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-01
+
 ### Added
 
 - `dasha.application.DesktopApplication`, the base class of a desktop: `presentation_manager(shortcuts)` makes the manager it runs on, `autostart()` names the applications to start with it, and `run()` runs it as `dasha desktop` does.
@@ -186,6 +188,7 @@ The first public release of Dasha Framework, a text-mode desktop and application
 - Documentation built with Sphinx for Read the Docs: an architecture guide, colour and shortcut tables generated from the code, a development guide, and an API reference generated from the docstrings.
 - A tutorial that builds Notepad in ten steps. Each step is a working program, with pictures of the screen along the way.
 
-[Unreleased]: https://github.com/dashasierra/dasha-framework/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/dashasierra/dasha-framework/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/dashasierra/dasha-framework/releases/tag/v1.0.0
 [0.0.2]: https://github.com/dashasierra/dasha-framework/releases/tag/v0.0.2
 [0.0.1]: https://github.com/dashasierra/dasha-framework/releases/tag/v0.0.1
