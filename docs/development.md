@@ -157,10 +157,19 @@ To pin an action to a commit, write its full hash and the version it is in
 a comment: `uses: actions/checkout@<hash> # v7`. Dependabot proposes newer
 ones each month (`.github/dependabot.yml`).
 
+## Branches
+
+All work goes into the `development` branch, by pull request: start your
+branch from `development` and choose `development` as the pull request's
+base (GitHub suggests `master`, so change it). `master` holds what has been
+released. Merging `development` into it makes a release, which the
+[Bump and release](#bump-and-release) workflow does, so don't open pull
+requests into `master`.
+
 ## Checks on pull requests
 
-Every pull request into `master` runs nine GitHub Actions workflows, found
-in `.github/workflows/`. Each is a separate check, so a failure shows
+Every pull request into `development` (or `master`) runs nine GitHub Actions
+workflows, found in `.github/workflows/`. Each is a separate check, so a failure shows
 exactly where the problem is:
 
 - **Format** (black), **Lint** (pylint) and **Type check** (mypy). Lint and
@@ -170,7 +179,7 @@ exactly where the problem is:
   platforms, with both the oldest and the newest Python that Dasha Framework
   supports. The tests measure coverage as they run, and each run's results
   appear on its summary page. A last job, **coverage (all platforms)**,
-  combines what every run measured and fails if the total is under 95%. It
+  combines what every run measured and fails if the total is under 99%. It
   also fails if any test run failed, so it sums up every test run in one
   check.
 - **Catalogue**: installs this code, in place of the release that the
@@ -193,13 +202,20 @@ as the release workflows do, and installs and runs it, but publishes
 nothing. No other check runs those steps before a release does. It can also
 be run by hand on any branch: Actions > Dry run > Run workflow.
 
+Format, Lint, Type check, Tests, App tests and Docs only do their work when
+the pull request changes a file that they read, or their own workflow.
+Otherwise they pass at once. Each one's list of files is the `relevant`
+pattern in its workflow (`changes.yml` does the comparing). If a check starts
+reading another file, such as a test that opens `README.md`, add it to that
+pattern, or a change to the file will pass without being tested.
+
 A check fails when its command exits with a non-zero status. The checks run
 the same commands as this guide, so running those yourself first saves a
 round trip. A pull request can be merged once every check has passed.
 
 None of these checks needs a secret, so they work in a fork too: with
-Actions turned on in your fork, a pull request into your fork's `master`
-runs them, which lets you try a change before offering it. GitHub may hold
+Actions turned on in your fork, a pull request into your fork's
+`development` or `master` runs them, which lets you try a change before offering it. GitHub may hold
 the checks on a first-time contributor's pull request into this repository
 until a maintainer approves them.
 
@@ -208,8 +224,8 @@ until a maintainer approves them.
 Releases are made by the maintainers. A contributor's part is the line in
 the "Unreleased" section of `CHANGELOG.md`: it becomes the release notes.
 
-Dasha Framework reaches TestPyPI and PyPI through releases on GitHub. Two
-workflows watch for one:
+Dasha Framework reaches TestPyPI and PyPI through releases on GitHub, made
+from `master`. Two workflows watch for one:
 
 - **Pre-release** (`pre-release.yml`) runs when a release marked as a
   pre-release is published, and uploads the package to TestPyPI.
@@ -217,9 +233,9 @@ workflows watch for one:
   when a pre-release is changed into a full release, and uploads the
   package to PyPI.
 
-Both call `build.yml`, which checks that the release's tag is `v` followed
-by `__version__` and that `CHANGELOG.md` has a dated section for that
-version, then builds the package and checks it as the Package check does.
+Both call `build.yml`, which checks that the tagged commit is on `master`,
+that the release's tag is `v` followed by `__version__` and that
+`CHANGELOG.md` has a dated section for that version, then builds the package and checks it as the Package check does.
 The built files are also attached to the GitHub release. Saving a draft
 release runs nothing; publishing the draft does. The uploads use PyPI's
 trusted publishing, through the `testpypi` and `pypi` environments, so no
@@ -229,20 +245,31 @@ shows on the project's file list.
 
 ### Bump and release
 
-**Bump and release** (`bump-and-release.yml`) makes a new release if anything
-has reached `master` since the last one and the changelog's "Unreleased"
-section has entries. It runs on the 1st of every month, as a patch release,
-and can be run by hand for a patch, minor or major release. It acts as
-dashabot, the project's GitHub App, and:
+**Bump and release** (`bump-and-release.yml`) merges `development` into
+`master` and makes a new release, if anything has reached `development` since
+the last one and the changelog's "Unreleased" section has entries. It runs on
+the 1st of every month, as a patch release, and can be run by hand for a
+patch, minor or major release. It acts as dashabot, the project's GitHub App,
+and, starting from `development` (every commit it makes is signed):
 
 1. raises `__version__` (a patch release turns 0.0.1 into 0.0.2);
 2. turns the "Unreleased" section of `CHANGELOG.md` into a dated section
    for the new version, with a new, empty "Unreleased" above it, and
    updates the links at the bottom;
-3. opens a pull request with these changes and merges it straight away;
+3. commits these changes on a `release/vX.Y.Z` branch, then opens a pull
+   request from it into `master` and merges it straight away, which brings
+   everything on `development` with it;
 4. publishes the new version as a GitHub pre-release, with the changelog's
    entries as its notes, so the Pre-release workflow uploads it to
-   TestPyPI.
+   TestPyPI;
+5. brings `development` up to `master`, so that the next changes start from
+   the release. It is never forced: it is a fast-forward, or a merge of
+   `master` into `development` if more was merged there while the workflow
+   ran. If `development` has been deleted, it is made again from `master`.
+   Should that merge conflict (a line added to "Unreleased" while the release
+   was running, for example), the run fails here, after the release has been
+   made: on a branch from `development`, merge `master`, keep the new lines
+   under "Unreleased", and open a pull request into `development`.
 
 Once the pre-release has been tried out, a maintainer edits the release on
 GitHub, unticks "Set as a pre-release" (and ticks "Set as the latest
@@ -250,9 +277,9 @@ release") and updates it. The Release workflow then uploads that same
 version to PyPI.
 
 A run with nothing new releases nothing; it passes, and its summary says
-why. To run the workflow by hand, use Actions > Bump and release > Run
-workflow. Its "Dry run" option, ticked by default, shows the changes and
-release notes it would make without changing anything.
+why. Unless it is a dry run, it still does step 5. To run the workflow by hand, use Actions > Bump and release > Run
+workflow. Its "Dry run" option, ticked by default, shows the commits,
+changes and release notes it would release without changing anything.
 
 A scheduled run is always a patch release. A run by hand can choose the
 "Bump" (patch, the default, minor or major), and the parts after it go back
@@ -270,8 +297,15 @@ workflows (Pre-release, Release, Dry run) take the version from `__version__`
 and the release's tag alone, so a minor or major release goes through them
 exactly as a patch one does. The same rules apply as for a patch release:
 nothing new since the last release, or an empty "Unreleased" section, skips
-the run. Run it with "Dry run" ticked first to check the version it would
+the release. Run it with "Dry run" ticked first to check the version it would
 release.
+
+#### What dashabot needs
+
+dashabot needs the Contents, Pull requests and Workflows permissions (read
+and write), and must be allowed to bypass the rulesets of both `master` and
+`development`. Without Workflows, GitHub refuses to let it merge a change to
+`.github/workflows/`.
 
 ### Releasing by hand
 
@@ -283,8 +317,9 @@ workflow (to choose the version yourself, for example):
    (`## [0.0.1] - 2026-11-14`), with its link at the bottom
    (`[0.0.1]: https://github.com/dashasierra/dasha-framework/releases/tag/v0.0.1`).
    The Tests check that both are there, and a release's build checks
-   again, so a version cannot go out without them. Merge it once its
-   checks pass.
+   again, so a version cannot go out without them. Merge it into
+   `development` once its checks pass, then merge `development` into `master`
+   with a second pull request.
 2. On GitHub, draft a new release on `master` with a new tag such as
    `v0.0.1`, using the version's changelog section as its notes. Tick
    "Set as a pre-release" and publish it. The Pre-release workflow uploads
@@ -299,6 +334,9 @@ workflow (to choose the version yourself, for example):
    Release workflow uploads the same version to PyPI.
 
 A release that is not marked as a pre-release goes straight to PyPI.
+
+The next Bump and release run that is not a dry run brings `development` up
+to `master` again.
 
 PyPI and TestPyPI never accept the same version twice, even after it has
 been deleted. If a version needs fixing after it has been uploaded, release
