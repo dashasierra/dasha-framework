@@ -4,7 +4,7 @@ name: Format
 
 on:
   pull_request:
-    # "edited" covers a pull request moved onto the default branch.
+    # "edited" covers a pull request moved onto another branch.
     types: [opened, synchronize, reopened, edited]
 
 permissions:
@@ -17,8 +17,8 @@ concurrency:
 jobs:
   black:
     name: black
-    # Pull requests into the default branch only, whatever it is called.
-    if: github.base_ref == github.event.repository.default_branch
+    # Pull requests into development, or the default branch (whatever it is called).
+    if: github.base_ref == 'development' || github.base_ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
