@@ -1,10 +1,11 @@
 # Builds Dasha Framework for release: the one build that pre-release.yml (to
 # TestPyPI) and release.yml (to PyPI) both call, so the two can't drift.
 #
-# Checks that the release's tag is v followed by dasha.__version__,
-# builds the sdist and wheel, checks them with twine and checks that the
-# wheel holds only dasha. They are uploaded as the artifact "dist" for the
-# calling workflow to publish.
+# Checks that the release's tag is v followed by dasha.__version__ and, for
+# a release, that the tagged commit is part of master; then builds the sdist
+# and wheel, checks them with twine and checks that the wheel holds only
+# dasha. They are uploaded as the artifact "dist" for the calling workflow
+# to publish.
 name: Build
 
 on:
@@ -30,10 +31,21 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      # A release event checks out the release's tag.
+      # A release event checks out the release's tag. The whole history, to
+      # see whether it is part of master.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+      # Releases come from master only: development reaches it through Bump
+      # and release. A dry run builds any branch, so it is not checked.
+      - name: The release is on master
+        if: github.event_name == 'release'
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/master; then
+            echo "The release's tag is not on master: merge it into master first" >&2
+            exit 1
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
