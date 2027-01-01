@@ -1,6 +1,9 @@
 # Builds the documentation as Read the Docs does, with every Sphinx warning
 # an error (a broken docstring, link or reference), so a pull request that
 # would break the published site fails here first.
+#
+# If the pull request changes nothing this reads, it passes without doing
+# its work (see changes.yml).
 name: Docs
 
 on:
@@ -16,10 +19,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    if: github.base_ref == 'development' || github.base_ref == github.event.repository.default_branch
+    uses: ./.github/workflows/changes.yml
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      relevant: '^(docs|src)/|^apps/.*\.py$|^pyproject\.toml$|^\.readthedocs\.yaml$'
+
   sphinx:
     name: sphinx
     # Pull requests into development, or the default branch (whatever it is called).
-    if: github.base_ref == 'development' || github.base_ref == github.event.repository.default_branch
+    needs: changes
+    if: >-
+      !cancelled()
+      && (github.base_ref == 'development' || github.base_ref == github.event.repository.default_branch)
+      && needs.changes.outputs.run != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

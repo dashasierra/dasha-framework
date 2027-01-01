@@ -1,6 +1,9 @@
 # Lints Dasha Framework, its tests and the example applications with pylint, on
 # Linux, Windows and macOS (each has code only it runs). pylint exits non-zero for
 # any message at all, so any message fails the check.
+#
+# If the pull request changes nothing this reads, it passes without doing
+# its work (see changes.yml).
 name: Lint
 
 on:
@@ -16,34 +19,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    if: github.base_ref == 'development' || github.base_ref == github.event.repository.default_branch
+    uses: ./.github/workflows/changes.yml
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      relevant: '\.pyi?$|^pyproject\.toml$|^\.pylintrc$'
+
   pylint:
     name: pylint (${{ matrix.os }})
     # Pull requests into development, or the default branch (whatever it is called).
-    if: github.base_ref == 'development' || github.base_ref == github.event.repository.default_branch
+    needs: changes
+    if: >-
+      !cancelled()
+      && (github.base_ref == 'development' || github.base_ref == github.event.repository.default_branch)
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # With nothing to check, any runner will do: ubuntu starts soonest.
+    runs-on: ${{ needs.changes.outputs.run == 'false' && 'ubuntu-latest' || matrix.os }}
     timeout-minutes: 15
     defaults:
       run:
         shell: bash
     steps:
+      - name: Nothing to check
+        if: needs.changes.outputs.run == 'false'
+        run: echo "No file that this check reads has changed, so it passes."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: needs.changes.outputs.run != 'false'
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        if: needs.changes.outputs.run != 'false'
         with:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Install
+        if: needs.changes.outputs.run != 'false'
         run: python -m pip install -e ".[dev]"
       - name: pylint (Dasha Framework and its tests)
+        if: needs.changes.outputs.run != 'false'
         # What to check and how come from .pylintrc.
         run: python -m pylint
       - name: pylint (applications)
+        if: needs.changes.outputs.run != 'false'
         working-directory: apps
         run: >-
           python -m pylint --rcfile=../.pylintrc

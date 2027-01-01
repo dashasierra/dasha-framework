@@ -179,7 +179,7 @@ exactly where the problem is:
   platforms, with both the oldest and the newest Python that Dasha Framework
   supports. The tests measure coverage as they run, and each run's results
   appear on its summary page. A last job, **coverage (all platforms)**,
-  combines what every run measured and fails if the total is under 95%. It
+  combines what every run measured and fails if the total is under 99%. It
   also fails if any test run failed, so it sums up every test run in one
   check.
 - **Catalogue**: installs this code, in place of the release that the
@@ -201,6 +201,13 @@ the package with `build.yml` exactly as a release does, downloads it again
 as the release workflows do, and installs and runs it, but publishes
 nothing. No other check runs those steps before a release does. It can also
 be run by hand on any branch: Actions > Dry run > Run workflow.
+
+Format, Lint, Type check, Tests, App tests and Docs only do their work when
+the pull request changes a file that they read, or their own workflow.
+Otherwise they pass at once. Each one's list of files is the `relevant`
+pattern in its workflow (`changes.yml` does the comparing). If a check starts
+reading another file, such as a test that opens `README.md`, add it to that
+pattern, or a change to the file will pass without being tested.
 
 A check fails when its command exits with a non-zero status. The checks run
 the same commands as this guide, so running those yourself first saves a

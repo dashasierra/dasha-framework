@@ -1,0 +1,64 @@
+# Says whether a pull request changes anything that a check reads, so that the
+# check can pass without doing its work when it does not. Each check calls
+# this with the pattern of the files it reads.
+#
+# Skipping the whole workflow (on: paths) would not do: a required check that
+# never reports blocks the pull request. So the check's jobs still report:
+# a job with a matrix runs and skips its steps (were the job itself skipped,
+# its checks would never appear under their names), and a single job is
+# skipped, which GitHub counts as passed.
+#
+# "run" is "false" only when it is certain that nothing relevant changed.
+# Should this workflow fail, "run" is empty and the checks run in full.
+name: Changes
+
+on:
+  workflow_call:
+    inputs:
+      relevant:
+        description: An extended regular expression of the paths the check reads
+        required: true
+        type: string
+    outputs:
+      run:
+        description: '"false" if the pull request changes nothing the check reads'
+        value: ${{ jobs.changes.outputs.run }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read # to list the pull request's files
+    outputs:
+      run: ${{ steps.files.outputs.run }}
+    steps:
+      - name: Does the pull request change what the check reads
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          COUNT: ${{ github.event.pull_request.changed_files }}
+          RELEVANT: ${{ inputs.relevant }}
+          # The caller's: owner/repo/.github/workflows/tests.yml@ref
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          # A renamed file counts under both its names.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | .filename, .previous_filename // empty')
+          caller=${WORKFLOW_REF%@*}
+          caller=${caller#"$GITHUB_REPOSITORY/"}
+
+          # A change to the check itself is tried out, and so is one to how
+          # files are checked out. GitHub lists 3,000 files at most.
+          run=false
+          if [ -z "$files" ] || [ "$COUNT" -ge 3000 ] ||
+            grep -qxF -e "$caller" -e .github/workflows/changes.yml -e .gitattributes <<< "$files" ||
+            grep -qE "$RELEVANT" <<< "$files"; then
+            run=true
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
