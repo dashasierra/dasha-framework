@@ -499,8 +499,10 @@ The main catalogue is a separate repository, [dasha-apps](https://github.com/das
   import the installed package rather than the working tree.
 - **Type hints** everywhere. mypy runs in strict mode, and the package
   ships a `py.typed` marker.
-- **The version** is defined in one place only: `__version__` in
-  `src/dasha/__init__.py`.
+- **The framework's version** is defined in one place only: `__version__` in
+  `src/dasha/__init__.py`. Dasha Desktop has its own, in
+  `apps/desktop/dasha_desktop/__init__.py`, which is raised by hand when the
+  desktop changes; releasing the framework leaves it alone.
 - **The applications stay out of the package.** Dasha Desktop and the
   examples live in `apps/` at the repository root rather than under `src/`,
   so that the wheel contains only the framework. Dasha Framework's code and

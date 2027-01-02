@@ -3,7 +3,6 @@
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from dasha import __version__
 from dasha.application import Application
 from dasha.desktop import Desktop
 from dasha.manager import PresentationManager
@@ -12,6 +11,7 @@ from dasha.registry import DESKTOP_ID, AppEntry
 from dasha.shortcuts import Shortcuts
 from dasha.window import Window
 
+from dasha_desktop import __version__
 from dasha_desktop.rundialog import RunDialog
 from dasha_desktop.settings import ConfigurationDialog
 
@@ -29,7 +29,7 @@ class DesktopManager(PresentationManager):
 
     about_title = "About Dasha Desktop"
     about_message = (
-        f"Dasha Desktop - v{__version__}\n"
+        f"Dasha Desktop - {__version__}\n"
         "\n"
         "https://github.com/dashasierra/dasha-framework"
     )
